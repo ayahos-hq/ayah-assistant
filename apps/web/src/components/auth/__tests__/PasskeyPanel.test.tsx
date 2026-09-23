@@ -3,6 +3,7 @@ import PasskeyPanel from '../PasskeyPanel';
 
 const {
   mockSetQueryData,
+  mockInvalidateQueries,
   mockPasskeyChallenge,
   mockPasskeyRegister,
   mockPasskeyAuth,
@@ -11,6 +12,7 @@ const {
   mockGet,
 } = vi.hoisted(() => ({
   mockSetQueryData: vi.fn(),
+  mockInvalidateQueries: vi.fn(),
   mockPasskeyChallenge: vi.fn(),
   mockPasskeyRegister: vi.fn(),
   mockPasskeyAuth: vi.fn(),
@@ -20,7 +22,10 @@ const {
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ setQueryData: mockSetQueryData }),
+  useQueryClient: () => ({
+    setQueryData: mockSetQueryData,
+    invalidateQueries: mockInvalidateQueries,
+  }),
 }));
 
 vi.mock('@/lib/api', () => ({
