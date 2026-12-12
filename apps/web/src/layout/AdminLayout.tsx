@@ -44,7 +44,7 @@ export default function AdminLayout({
 
   return (
     <div className="min-h-screen bg-bg">
-      <Seo title="Admin" description="Goblin Assistant admin area." robots="noindex,nofollow" />
+      <Seo title="Admin" description="Ayah Assistant admin area." robots="noindex,nofollow" />
       <Navigation showLogout={true} variant="admin" />
       {mainId ? (
         <main className={contentClassName} id={mainId} tabIndex={-1} aria-label={mainLabel}>

@@ -8,16 +8,16 @@ vi.mock('next/navigation', () => ({
 import Seo from '../Seo';
 
 describe('Seo', () => {
-  it('renders title with Goblin Assistant suffix', () => {
+  it('renders title with Ayah Assistant suffix', () => {
     render(<Seo title="Dashboard" />);
     const titleEl = document.querySelector('title');
-    expect(titleEl?.textContent).toBe('Dashboard | Goblin Assistant');
+    expect(titleEl?.textContent).toBe('Dashboard | Ayah Assistant');
   });
 
-  it('does not duplicate Goblin Assistant in title', () => {
-    render(<Seo title="Goblin Assistant" />);
+  it('does not duplicate Ayah Assistant in title', () => {
+    render(<Seo title="Ayah Assistant" />);
     const titleEl = document.querySelector('title');
-    expect(titleEl?.textContent).toBe('Goblin Assistant');
+    expect(titleEl?.textContent).toBe('Ayah Assistant');
   });
 
   it('renders meta description', () => {
@@ -29,7 +29,7 @@ describe('Seo', () => {
   it('uses default description when not provided', () => {
     render(<Seo title="Test" />);
     const meta = document.querySelector('meta[name="description"]');
-    expect(meta?.getAttribute('content')).toContain('Goblin Assistant');
+    expect(meta?.getAttribute('content')).toContain('Ayah Assistant');
   });
 
   it('renders canonical link', () => {
@@ -59,7 +59,7 @@ describe('Seo', () => {
   it('renders og:title meta', () => {
     render(<Seo title="Dashboard" />);
     const meta = document.querySelector('meta[property="og:title"]');
-    expect(meta?.getAttribute('content')).toBe('Dashboard | Goblin Assistant');
+    expect(meta?.getAttribute('content')).toBe('Dashboard | Ayah Assistant');
   });
 
   it('renders twitter:card meta', () => {

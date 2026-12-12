@@ -1,4 +1,4 @@
-export const DEFAULT_BACKEND_ORIGIN = 'https://goblin-backend-dt30.onrender.com';
+export const DEFAULT_BACKEND_ORIGIN = 'https://ayah-backend.fly.dev';
 
 const cleanUrl = (value?: string): string => (value || '').trim().replace(/\/+$/, '');
 
@@ -20,7 +20,7 @@ export const resolvePublicBackendOrigin = (env: NodeJS.ProcessEnv = process.env)
 
 export const resolveBackendOrigin = (env: NodeJS.ProcessEnv = process.env): string =>
   firstDefinedOrigin(
-    env['GOBLIN_BACKEND_URL'],
+    env['AYAH_BACKEND_URL'],
     env['BACKEND_URL'],
     env['NEXT_PUBLIC_BACKEND_URL'],
     env['NEXT_PUBLIC_FASTAPI_URL'],

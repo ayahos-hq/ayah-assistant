@@ -68,7 +68,7 @@ const OnboardingWizard = () => {
 
   return (
     <div className="min-h-screen bg-bg px-4 py-10 text-text">
-      <Seo title="Onboarding" description="Set up Goblin Assistant." robots="noindex,nofollow" />
+      <Seo title="Onboarding" description="Set up Ayah Assistant." robots="noindex,nofollow" />
       <main className="mx-auto max-w-5xl" id="main-content" tabIndex={-1} aria-label="Onboarding">
         <header className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>

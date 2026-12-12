@@ -1,5 +1,5 @@
 /**
- * Enhanced error tracking and logging utilities for Goblin Assistant
+ * Enhanced error tracking and logging utilities for Ayah Assistant
  * Integrates with Sentry for comprehensive monitoring
  */
 

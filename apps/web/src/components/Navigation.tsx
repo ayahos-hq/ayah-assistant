@@ -91,8 +91,8 @@ const Navigation = ({ onLogout, showLogout = false, variant = 'customer' }: Navi
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center space-x-8">
             <Link href="/" className="flex items-center space-x-2">
-              <Logo size="sm" variant="simple" animated decorative ariaLabel="Goblin Assistant" />
-              <span className="text-lg font-semibold text-primary">Goblin Assistant</span>
+              <Logo size="sm" variant="simple" animated decorative ariaLabel="Ayah Assistant" />
+              <span className="text-lg font-semibold text-primary">Ayah Assistant</span>
             </Link>
             {/* Inline health status pill */}
             {variant === 'admin' && (

@@ -189,7 +189,7 @@ export default function Logo({
   className = '',
   animated = true,
   decorative = false,
-  ariaLabel = 'Goblin Assistant',
+  ariaLabel = 'Ayah Assistant',
 }: LogoProps) {
   const pixelSize = sizeMap[size];
 

@@ -86,7 +86,7 @@ const generalConfig = (title: string, description: string): RouteBoundaryConfig 
 const routeBoundaryConfig: Record<RouteBoundaryKey, RouteBoundaryConfig> = {
   home: generalConfig(
     'Home is temporarily unavailable',
-    'Goblin Assistant failed while rendering the home experience.'
+    'Ayah Assistant failed while rendering the home experience.'
   ),
   account: workspaceConfig(
     'Account details are unavailable',
@@ -139,7 +139,7 @@ const routeBoundaryConfig: Record<RouteBoundaryKey, RouteBoundaryConfig> = {
   ),
   startup: generalConfig(
     'Startup could not finish',
-    'Goblin Assistant hit a render failure during startup.'
+    'Ayah Assistant hit a render failure during startup.'
   ),
   notFound: generalConfig(
     'This page could not be shown',
