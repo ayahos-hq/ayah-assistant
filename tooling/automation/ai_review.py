@@ -73,6 +73,7 @@ def review(diff: str) -> str:
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "ayah-assistant-ci/1.0",
         },
     )
     with urllib.request.urlopen(request, timeout=120) as response:
