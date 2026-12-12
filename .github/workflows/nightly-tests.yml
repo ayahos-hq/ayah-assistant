@@ -52,7 +52,7 @@ jobs:
         run: |
           max_attempts=5
           attempt=0
-          url="https://goblin-assistant-backend.onrender.com/health"
+          url="https://ayah-backend.fly.dev/health"
 
           while [ $attempt -lt $max_attempts ]; do
             status=$(curl -s -o /dev/null -w "%{http_code}" "$url")
@@ -71,7 +71,7 @@ jobs:
       - name: Readiness check
         run: |
           status=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://goblin-assistant-backend.onrender.com/health/ready")
+            "https://ayah-backend.fly.dev/api/v1/health")
           if [ "$status" = "200" ]; then
             echo "✅ Readiness check passed"
           else
@@ -101,7 +101,7 @@ jobs:
         env:
           GOBLIN_API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
         run: |
-          BASE_URL="${GOBLIN_API_BASE_URL:-https://goblin-assistant-backend.onrender.com}"
+          BASE_URL="${GOBLIN_API_BASE_URL:-https://ayah-backend.fly.dev}"
           python tests/performance/test_slo_smoke_load.py \
             --base-url "$BASE_URL" \
             --requests 50 \

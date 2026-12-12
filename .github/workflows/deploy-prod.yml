@@ -188,7 +188,7 @@ jobs:
         id: deploy
         run: |
           echo "Deploying to production..."
-          flyctl deploy --remote-only --app goblin-backend
+          flyctl deploy --remote-only --app ayah-backend
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
@@ -204,7 +204,7 @@ jobs:
           attempt=0
 
           while [ $attempt -lt $max_attempts ]; do
-            response=$(curl -s -o /dev/null -w "%{http_code}" https://goblin-backend.fly.dev/health)
+            response=$(curl -s -o /dev/null -w "%{http_code}" https://ayah-backend.fly.dev/health)
             if [ "$response" = "200" ]; then
               echo "✅ Health check passed - Service is healthy"
               exit 0
@@ -222,7 +222,7 @@ jobs:
         if: failure()
         run: |
           echo "⚠️  Deployment failed — rolling back to previous release..."
-          flyctl releases rollback --app goblin-backend || true
+          flyctl releases rollback --app ayah-backend || true
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         continue-on-error: true
@@ -233,7 +233,7 @@ jobs:
           echo "## ✅ Production Deployment Successful" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Environment**: Production" >> $GITHUB_STEP_SUMMARY
-          echo "- **URL**: https://goblin-backend.fly.dev" >> $GITHUB_STEP_SUMMARY
+          echo "- **URL**: https://ayah-backend.fly.dev" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Deployed by**: ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Timestamp**: $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
@@ -244,7 +244,7 @@ jobs:
           echo "## ❌ Production Deployment Failed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Please investigate and perform manual rollback if necessary:" >> $GITHUB_STEP_SUMMARY
-          echo "https://fly.io/apps/goblin-backend" >> $GITHUB_STEP_SUMMARY
+          echo "https://fly.io/apps/ayah-backend" >> $GITHUB_STEP_SUMMARY
 
   # ==============================================================================
   # Post-Deployment Verification
@@ -268,8 +268,8 @@ jobs:
           )
 
           for endpoint in "${endpoints[@]}"; do
-            echo "Checking https://goblin-backend.fly.dev$endpoint"
-            status=$(curl -s -o /dev/null -w "%{http_code}" https://goblin-backend.fly.dev$endpoint)
+            echo "Checking https://ayah-backend.fly.dev$endpoint"
+            status=$(curl -s -o /dev/null -w "%{http_code}" https://ayah-backend.fly.dev$endpoint)
             if [ "$status" = "200" ] || [ "$status" = "404" ]; then
               echo "✅ $endpoint - OK ($status)"
             else
@@ -286,7 +286,7 @@ jobs:
           echo "**Deployed At**: $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "**Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "[View in Fly.io Dashboard](https://fly.io/apps/goblin-backend)" >> $GITHUB_STEP_SUMMARY
+          echo "[View in Fly.io Dashboard](https://fly.io/apps/ayah-backend)" >> $GITHUB_STEP_SUMMARY
 
   # ==============================================================================
   # Notify Success
