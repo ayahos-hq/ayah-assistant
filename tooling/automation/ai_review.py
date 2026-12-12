@@ -7,7 +7,7 @@ import sys
 import json
 import urllib.request
 
-MAX_DIFF_CHARS = 30_000  # Groq request-size limit; larger diffs 413
+MAX_DIFF_CHARS = 12_000  # Groq free-tier request limit; larger diffs 413
 
 SYSTEM_PROMPT = """\
 You are a senior engineer reviewing a pull request for a TypeScript/React + Python/FastAPI monorepo.
@@ -59,7 +59,7 @@ def review(diff: str) -> str:
     api_key = os.environ["GROQ_API_KEY"]
     payload = json.dumps(
         {
-            "model": "openai/gpt-oss-120b",
+            "model": "openai/gpt-oss-20b",
             "max_tokens": 2048,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
