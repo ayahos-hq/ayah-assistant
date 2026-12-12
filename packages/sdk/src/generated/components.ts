@@ -226,10 +226,7 @@ export interface components {
         };
         /** Body_upload_file_api_v1_chat_upload_file_post */
         Body_upload_file_api_v1_chat_upload_file_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
         };
         /**
