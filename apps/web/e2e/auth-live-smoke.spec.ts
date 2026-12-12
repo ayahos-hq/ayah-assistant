@@ -154,6 +154,23 @@ test.describe('Live auth smoke', () => {
     page,
     request,
   }) => {
+    // Capture the Supabase password-grant response directly; session
+    // storage layout (cookies vs web storage) is an implementation detail.
+    let capturedToken: string | null = null;
+    let tokenEndpointStatus: number | null = null;
+    page.on('response', (res) => {
+      if (!res.url().includes('/auth/v1/token')) return;
+      tokenEndpointStatus = res.status();
+      void res
+        .json()
+        .then((body: { access_token?: unknown }) => {
+          if (typeof body.access_token === 'string' && isAuthenticatedJwt(body.access_token)) {
+            capturedToken = body.access_token;
+          }
+        })
+        .catch(() => undefined);
+    });
+
     await page.goto('/login?redirect=/chat');
 
     await expect(page.getByLabel(/email/i)).toBeVisible();
@@ -169,7 +186,7 @@ test.describe('Live auth smoke', () => {
     const cookies = await page.context().cookies();
     const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
     const cookieToken = tokenFromCookies(cookies);
-    const bearerToken = accessToken || cookieToken;
+    const bearerToken = capturedToken || accessToken || cookieToken;
     if (!bearerToken && !cookieHeader) {
       throw new Error('Expected a Supabase session token in browser storage or cookies');
     }
@@ -189,6 +206,8 @@ test.describe('Live auth smoke', () => {
           cookieNames: cookies.map((c) => c.name),
           storageTokenFound: Boolean(accessToken),
           cookieTokenFound: Boolean(cookieToken),
+          capturedTokenFound: Boolean(capturedToken),
+          tokenEndpointStatus,
           status: response.status(),
           body: (await response.text()).slice(0, 300),
         }),
