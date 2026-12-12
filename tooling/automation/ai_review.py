@@ -7,7 +7,7 @@ import sys
 import json
 import urllib.request
 
-MAX_DIFF_CHARS = 80_000  # ~20k tokens; keeps cost predictable on large PRs
+MAX_DIFF_CHARS = 30_000  # Groq request-size limit; larger diffs 413
 
 SYSTEM_PROMPT = """\
 You are a senior engineer reviewing a pull request for a TypeScript/React + Python/FastAPI monorepo.
