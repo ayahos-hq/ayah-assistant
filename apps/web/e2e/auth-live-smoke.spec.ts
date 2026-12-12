@@ -104,14 +104,18 @@ test.describe('Live auth smoke', () => {
     await expect(page).toHaveURL(/\/chat(?:[?#].*)?$/, { timeout: 90_000 });
 
     const accessToken = await readBrowserAccessToken(page);
-    if (!accessToken) {
-      throw new Error('Expected a Supabase session token in browser storage');
+    // Session may live in an httpOnly cookie instead of web storage; in
+    // that case replay the browser context cookies to the backend.
+    const cookies = await page.context().cookies();
+    const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    if (!accessToken && !cookieHeader) {
+      throw new Error('Expected a Supabase session token in browser storage or cookies');
     }
 
     const response = await request.get(`${liveAuthBackendUrl}/api/v1/auth/me`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: accessToken
+        ? { Authorization: `Bearer ${accessToken}` }
+        : { Cookie: cookieHeader },
     });
 
     expect(response.status()).toBe(200);
