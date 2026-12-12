@@ -56,9 +56,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   variant="simple"
                   animated={false}
                   decorative
-                  ariaLabel="Goblin Assistant"
+                  ariaLabel="Ayah Assistant"
                 />
-                <h1 className="text-xl font-bold text-text hidden sm:block">Goblin Assistant</h1>
+                <h1 className="text-xl font-bold text-text hidden sm:block">Ayah Assistant</h1>
               </Link>
             </div>
 

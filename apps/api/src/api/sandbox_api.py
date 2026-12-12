@@ -120,11 +120,13 @@ async def submit_job(
 ) -> SuccessEnvelope[SubmitJobResponse]:
     """Submit a job for sandbox execution"""
 
+    require_api_key(x_api_key)
+
     if not SANDBOX_ENABLED:
         raise HTTPException(status_code=503, detail="sandbox service is disabled")
 
-    require_api_key(x_api_key)
-
+    # Rate-limit before payload validation so malformed submissions still
+    # count against the caller's budget.
     await _enforce_sandbox_rate_limit(request)
 
     if not req.source or len(req.source.strip()) == 0:

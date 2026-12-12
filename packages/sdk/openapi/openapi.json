@@ -564,6 +564,11 @@
       },
       "ApiKeyResponse": {
         "properties": {
+          "configured": {
+            "default": false,
+            "title": "Configured",
+            "type": "boolean"
+          },
           "key": {
             "anyOf": [
               {
@@ -5299,7 +5304,7 @@
   },
   "info": {
     "description": "AI-powered development assistant with multi-provider routing",
-    "title": "Goblin Assistant API",
+    "title": "Ayah Assistant API",
     "version": "0.3.0"
   },
   "openapi": "3.1.0",
@@ -5819,6 +5824,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Delete Api Key",
         "tags": [
           "api-keys"
@@ -5860,6 +5870,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Get Api Key",
         "tags": [
           "api-keys"
@@ -5909,6 +5924,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Store Api Key",
         "tags": [
           "api-keys"
@@ -9892,6 +9912,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Get Feature Flag",
         "tags": [
           "feature-flags"
@@ -9942,6 +9967,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Upsert Feature Flag",
         "tags": [
           "feature-flags"
@@ -12382,14 +12412,6 @@
         "operationId": "submit_job_api_v1_sandbox_submit_post",
         "parameters": [
           {
-            "in": "query",
-            "name": "request",
-            "required": false,
-            "schema": {
-              "title": "Request"
-            }
-          },
-          {
             "in": "header",
             "name": "x-api-key",
             "required": false,
@@ -12758,6 +12780,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "List Secrets",
         "tags": [
           "secrets"
@@ -12780,6 +12807,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Secrets Health",
         "tags": [
           "secrets"
@@ -12837,6 +12869,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Delete Secret",
         "tags": [
           "secrets"
@@ -12894,6 +12931,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Get Secret",
         "tags": [
           "secrets"
@@ -12945,6 +12987,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Put Secret",
         "tags": [
           "secrets"
@@ -12986,6 +13033,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Rotate Secret",
         "tags": [
           "secrets"

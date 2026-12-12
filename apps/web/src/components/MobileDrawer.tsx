@@ -58,7 +58,7 @@ const MobileDrawer: React.FC<{
                     variant="simple"
                     animated={false}
                     decorative
-                    ariaLabel="Goblin Assistant"
+                    ariaLabel="Ayah Assistant"
                   />
                   <span className="font-semibold text-lg text-primary">{title}</span>
                 </div>
@@ -75,7 +75,7 @@ const MobileDrawer: React.FC<{
               <div className="p-4 flex-1">{children}</div>
 
               <div className="p-4 border-t border-border">
-                <p className="text-sm text-muted">Made with 💚 — Goblin Assistant</p>
+                <p className="text-sm text-muted">Made with 💚 — Ayah Assistant</p>
               </div>
             </div>
           </div>

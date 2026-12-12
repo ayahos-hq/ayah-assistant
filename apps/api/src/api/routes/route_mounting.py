@@ -105,3 +105,26 @@ def mount_versioned_primary_routes(
 
     if routing_analytics_available and routing_analytics_router:
         app.include_router(routing_analytics_router, prefix=API_V1_PREFIX)
+
+
+def iter_expanded_routes(routes, prefix: str = ""):
+    """Yield (route, full_path), expanding lazily included routers.
+
+    Newer FastAPI wraps include_router() calls in _IncludedRouter objects
+    instead of flattening routes into app.routes.
+    """
+    for route in routes:
+        path = getattr(route, "path", None)
+        if isinstance(path, str):
+            yield route, f"{prefix}{path}"
+            continue
+        original = getattr(route, "original_router", None)
+        context = getattr(route, "include_context", None)
+        if original is not None and context is not None:
+            yield from iter_expanded_routes(
+                original.routes, f"{prefix}{getattr(context, 'prefix', '') or ''}"
+            )
+
+
+def expanded_route_paths(routes) -> set[str]:
+    return {path for _route, path in iter_expanded_routes(routes)}

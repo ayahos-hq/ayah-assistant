@@ -2,11 +2,11 @@
   "framework": "nextjs",
   "installCommand": "pnpm install --no-frozen-lockfile",
   "env": {
-    "GOBLIN_BACKEND_URL": "https://ayah-backend.fly.dev",
+    "AYAH_BACKEND_URL": "https://ayah-backend.fly.dev",
     "BACKEND_URL": "https://ayah-backend.fly.dev",
     "NEXT_PUBLIC_API_URL": "https://ayah-backend.fly.dev",
     "NEXT_PUBLIC_API_BASE_URL": "https://ayah-backend.fly.dev",
-    "NEXT_PUBLIC_DOMAIN": "goblin-assistant.vercel.app",
+    "NEXT_PUBLIC_DOMAIN": "ayah-assistant.vercel.app",
     "NEXT_PUBLIC_GA_MEASUREMENT_ID": "G-527208310"
   },
   "rewrites": []

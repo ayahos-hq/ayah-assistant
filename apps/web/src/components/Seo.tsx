@@ -11,11 +11,11 @@ interface SeoProps {
 }
 
 const DEFAULT_DESCRIPTION =
-  'Goblin Assistant – AI Gateway & Orchestration Platform. Multi-LLM routing, cost optimization, reliability, observability, security. Companies plug in once and never worry about LLM outages, costs, or vendor lock-in again.';
+  'Ayah Assistant – AI Gateway & Orchestration Platform. Multi-LLM routing, cost optimization, reliability, observability, security. Companies plug in once and never worry about LLM outages, costs, or vendor lock-in again.';
 
 function cleanSiteUrl(value: string | undefined): string {
   const v = (value || '').trim();
-  if (!v) return 'https://goblin-assistant.vercel.app';
+  if (!v) return 'https://ayah-assistant.vercel.app';
   return v.replace(/\/$/, '');
 }
 
@@ -41,7 +41,7 @@ export default function Seo({
 
   const ogImageUrl = toAbsoluteUrl(siteUrl, ogImagePath);
 
-  const fullTitle = title.includes('Goblin Assistant') ? title : `${title} | Goblin Assistant`;
+  const fullTitle = title.includes('Ayah Assistant') ? title : `${title} | Ayah Assistant`;
 
   return (
     <>
@@ -51,7 +51,7 @@ export default function Seo({
 
       <meta name="robots" content={robots} />
 
-      <meta property="og:site_name" content="Goblin Assistant" />
+      <meta property="og:site_name" content="Ayah Assistant" />
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={desc} />
       <meta property="og:url" content={canonicalUrl} />

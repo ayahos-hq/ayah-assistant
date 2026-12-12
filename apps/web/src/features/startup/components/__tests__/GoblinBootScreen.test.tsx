@@ -26,9 +26,9 @@ describe('GoblinBootScreen', () => {
     expect(screen.getByText('Authenticating user')).toBeInTheDocument();
   });
 
-  it('renders Goblin Assistant label', () => {
+  it('renders Ayah Assistant label', () => {
     render(<GoblinBootScreen status="checking-auth" message="test" />);
-    expect(screen.getByText('Goblin Assistant')).toBeInTheDocument();
+    expect(screen.getByText('Ayah Assistant')).toBeInTheDocument();
   });
 
   it('renders goblin loader', () => {

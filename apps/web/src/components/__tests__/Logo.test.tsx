@@ -67,17 +67,17 @@ describe('Logo', () => {
     const { container } = render(<Logo decorative={false} />);
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('role', 'img');
-    expect(svg).toHaveAttribute('aria-label', 'Goblin Assistant');
+    expect(svg).toHaveAttribute('aria-label', 'Ayah Assistant');
   });
 
   it('includes title element when not decorative', () => {
     render(<Logo decorative={false} />);
-    expect(screen.getByText('Goblin Assistant')).toBeInTheDocument();
+    expect(screen.getByText('Ayah Assistant')).toBeInTheDocument();
   });
 
   it('does not include title when decorative', () => {
     render(<Logo decorative />);
-    expect(screen.queryByText('Goblin Assistant')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ayah Assistant')).not.toBeInTheDocument();
   });
 
   it('uses custom ariaLabel', () => {

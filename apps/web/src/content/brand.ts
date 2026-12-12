@@ -1,4 +1,4 @@
-export const BRAND_NAME = 'Goblin Assistant';
+export const BRAND_NAME = 'Ayah Assistant';
 
 export const BRAND_HEADLINE = 'The Resourceful AI Assistant';
 

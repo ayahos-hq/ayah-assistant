@@ -12,9 +12,12 @@ from .conftest import _FakeQueue, _FakeRedis, _request, sandbox_api
 async def test_submit_job_rejects_when_sandbox_disabled() -> None:
     req = sandbox_api.SubmitJobRequest(language="python", source="print(1)")
 
-    with patch.object(sandbox_api, "SANDBOX_ENABLED", False):
+    with (
+        patch.object(sandbox_api, "SANDBOX_ENABLED", False),
+        patch.object(sandbox_api, "API_KEY", "secret"),
+    ):
         with pytest.raises(HTTPException) as exc:
-            await sandbox_api.submit_job(req, request=_request(), x_api_key="any-key")
+            await sandbox_api.submit_job(req, request=_request(), x_api_key="secret")
 
     assert exc.value.status_code == 503
 

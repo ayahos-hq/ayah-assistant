@@ -70,15 +70,31 @@ def _build_operation_index(schema: dict[str, object]) -> dict[tuple[str, str], d
     return index
 
 
+
+def _iter_api_routes(routes, prefix: str = ""):
+    """Yield (APIRoute, full_path), expanding lazily included routers.
+
+    Newer FastAPI versions wrap include_router() calls in _IncludedRouter
+    objects instead of flattening APIRoute entries into app.routes, so a
+    plain isinstance scan only sees routes declared directly on the app.
+    """
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield route, f"{prefix}{route.path}"
+            continue
+        original = getattr(route, "original_router", None)
+        context = getattr(route, "include_context", None)
+        if original is not None and context is not None:
+            yield from _iter_api_routes(
+                original.routes, f"{prefix}{getattr(context, 'prefix', '') or ''}"
+            )
+
+
 def _route_records_from_app(api_app, schema: dict[str, object] | None = None) -> list[RouteRecord]:
     operation_index = _build_operation_index(schema or {})
     records: list[RouteRecord] = []
 
-    for route in api_app.routes:
-        if not isinstance(route, APIRoute):
-            continue
-
-        path = getattr(route, "path", "")
+    for route, path in _iter_api_routes(api_app.routes):
         if not isinstance(path, str) or not path:
             continue
 

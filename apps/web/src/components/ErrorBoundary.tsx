@@ -109,7 +109,7 @@ export function ErrorBoundaryFallback({
         <h1 className="text-xl font-semibold text-center text-text mb-2">Something went wrong</h1>
 
         <p className="text-center text-muted mb-6">
-          Goblin Assistant hit a render error before this page could finish loading.
+          Ayah Assistant hit a render error before this page could finish loading.
         </p>
 
         {(isDev || errorId) && (

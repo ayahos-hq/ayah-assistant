@@ -116,7 +116,7 @@ const ChatView = ({ session, isAdmin, isGuest = false }: ChatViewProps) => {
       <div className="chat-viewport-min bg-bg flex items-center justify-center px-4">
         <Seo
           title="Chat - Sign In Required"
-          description="Sign in to chat with Goblin Assistant"
+          description="Sign in to chat with Ayah Assistant"
           robots="noindex,nofollow"
         />
         <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 py-12">
@@ -172,7 +172,7 @@ const ChatView = ({ session, isAdmin, isGuest = false }: ChatViewProps) => {
     <div className="chat-viewport flex flex-col overflow-hidden bg-bg">
       <Seo
         title="Chat"
-        description="Chat with Goblin Assistant. See the model and cost as you go."
+        description="Chat with Ayah Assistant. See the model and cost as you go."
         robots="noindex,nofollow"
       />
       <div className="relative flex flex-1 min-h-0">

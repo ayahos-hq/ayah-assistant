@@ -118,9 +118,7 @@
       "path": "/api/v1/admin/providers/state",
       "replacement_path": null,
       "summary": "Canonical ops snapshot for provider routing state.",
-      "tags": [
-        "admin"
-      ]
+      "tags": []
     },
     {
       "canonical_path": "/api/v1/agent/task",

@@ -23,7 +23,7 @@ const GoblinBootScreen = ({ status, message }: GoblinBootScreenProps) => {
         <div className="rounded-3xl border border-border bg-surface/80 backdrop-blur shadow-xl p-8 md:p-10">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-muted">Goblin Assistant</p>
+              <p className="text-xs uppercase tracking-[0.3em] text-muted">Ayah Assistant</p>
               <h1 className="text-3xl md:text-4xl font-semibold mt-3">Initializing gateway</h1>
               <p className="text-sm text-muted mt-2">
                 Connecting to provider networks. Syncing routing policies and cost limits.

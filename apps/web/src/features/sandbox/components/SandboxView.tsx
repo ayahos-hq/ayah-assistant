@@ -72,7 +72,7 @@ const SandboxView = ({
     <>
       <Seo
         title="Sandbox"
-        description="Run safe experiments in Goblin Assistant."
+        description="Run safe experiments in Ayah Assistant."
         robots="noindex,nofollow"
       />
       <TwoColumnLayout sidebar={sidebar}>{mainContent}</TwoColumnLayout>

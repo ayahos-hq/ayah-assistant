@@ -41,7 +41,7 @@ const HelpView = ({ form, triage, startupFailure }: HelpViewProps) => (
         <section className="space-y-4">
           <InlineErrorState
             title="Startup issue detected"
-            message="Goblin Assistant hit a snag while booting. You can retry or send the diagnostics below to support."
+            message="Ayah Assistant hit a snag while booting. You can retry or send the diagnostics below to support."
             onRetry={startupFailure.onRetry}
             retryLabel="Retry boot"
           />
