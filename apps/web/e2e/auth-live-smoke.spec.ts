@@ -180,6 +180,20 @@ test.describe('Live auth smoke', () => {
         : { Cookie: cookieHeader },
     });
 
+    if (response.status() !== 200) {
+      // Diagnostics only: names/booleans/status, never token values.
+      console.log(
+        'live-auth diagnostics',
+        JSON.stringify({
+          backendHost: new URL(liveAuthBackendUrl).host,
+          cookieNames: cookies.map((c) => c.name),
+          storageTokenFound: Boolean(accessToken),
+          cookieTokenFound: Boolean(cookieToken),
+          status: response.status(),
+          body: (await response.text()).slice(0, 300),
+        }),
+      );
+    }
     expect(response.status()).toBe(200);
 
     const body = (await response.json()) as {

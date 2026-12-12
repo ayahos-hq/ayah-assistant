@@ -17,7 +17,7 @@ async def test_submit_job_rejects_when_sandbox_disabled() -> None:
         patch.object(sandbox_api, "API_KEY", "secret"),
     ):
         with pytest.raises(HTTPException) as exc:
-            await sandbox_api.submit_job(req, request=_request(), x_api_key="any-key")
+            await sandbox_api.submit_job(req, request=_request(), x_api_key="secret")
 
     assert exc.value.status_code == 503
 
