@@ -182,7 +182,7 @@ test.describe('Live auth smoke', () => {
 
     if (response.status() !== 200) {
       // Diagnostics only: names/booleans/status, never token values.
-      console.log(
+      console.warn(
         'live-auth diagnostics',
         JSON.stringify({
           backendHost: new URL(liveAuthBackendUrl).host,
