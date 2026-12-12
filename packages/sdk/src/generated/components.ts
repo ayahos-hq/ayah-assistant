@@ -183,6 +183,11 @@ export interface components {
         };
         /** ApiKeyResponse */
         ApiKeyResponse: {
+            /**
+             * Configured
+             * @default false
+             */
+            configured: boolean;
             /** Key */
             key?: string | null;
             /** Provider */
@@ -221,7 +226,10 @@ export interface components {
         };
         /** Body_upload_file_api_v1_chat_upload_file_post */
         Body_upload_file_api_v1_chat_upload_file_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**
