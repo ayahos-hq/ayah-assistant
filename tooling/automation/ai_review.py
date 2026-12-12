@@ -4,7 +4,8 @@
 import os
 import sys
 
-import anthropic
+import json
+import urllib.request
 
 MAX_DIFF_CHARS = 80_000  # ~20k tokens; keeps cost predictable on large PRs
 
@@ -55,16 +56,28 @@ def build_user_message(diff: str) -> str:
 
 
 def review(diff: str) -> str:
-    client = anthropic.Anthropic()
-
-    message = client.messages.create(
-        model="claude-haiku-4-5",
-        max_tokens=2048,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": build_user_message(diff)}],
+    api_key = os.environ["GROQ_API_KEY"]
+    payload = json.dumps(
+        {
+            "model": "openai/gpt-oss-120b",
+            "max_tokens": 2048,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": build_user_message(diff)},
+            ],
+        }
+    ).encode()
+    request = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
     )
-
-    return message.content[0].text
+    with urllib.request.urlopen(request, timeout=120) as response:
+        data = json.load(response)
+    return data["choices"][0]["message"]["content"]
 
 
 def main() -> None:
