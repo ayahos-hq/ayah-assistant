@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FastAPI compatibility entrypoint for Goblin Assistant."""
+"""FastAPI compatibility entrypoint for Ayah Assistant."""
 
 from contextlib import asynccontextmanager
 

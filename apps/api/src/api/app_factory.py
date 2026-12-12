@@ -63,7 +63,7 @@ def create_app() -> FastAPI:
     docs_enabled = environment != "production"
 
     app = FastAPI(
-        title="Goblin Assistant API",
+        title="Ayah Assistant API",
         description="AI-powered development assistant with multi-provider routing",
         version=get_version(),
         lifespan=lifespan,
@@ -76,7 +76,7 @@ def create_app() -> FastAPI:
     @app.get("/")
     async def root() -> dict[str, str]:
         payload = {
-            "message": "Goblin Assistant API",
+            "message": "Ayah Assistant API",
             "version": get_version(),
             "health": "/health",
         }
