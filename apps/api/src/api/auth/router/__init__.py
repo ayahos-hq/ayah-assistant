@@ -107,6 +107,7 @@ class _RouterPackage(ModuleType):
     _SUBMODULE_NAMES = {
         "config",
         "cookies",
+        "dependencies",
         "passwords",
         "routes_csrf",
         "routes_email",
@@ -123,7 +124,7 @@ class _RouterPackage(ModuleType):
             if caller.startswith("importlib.") or caller.startswith("_frozen_importlib"):
                 return import_module(f".{name}", __name__)
         if name == "dependencies":
-            return super().__getattribute__(name)
+            return _dependencies_module
         if name != "router":
             try:
                 return getattr(router, name)

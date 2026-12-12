@@ -239,8 +239,10 @@ class TestSandboxSecurity:
         # module the live route function actually reads from.
         from fastapi.routing import APIRoute
 
-        for route in client.app.routes:
-            if isinstance(route, APIRoute) and route.path.endswith("/sandbox/submit"):
+        from api.routes.route_mounting import iter_expanded_routes
+
+        for route, path in iter_expanded_routes(client.app.routes):
+            if isinstance(route, APIRoute) and path.endswith("/sandbox/submit"):
                 monkeypatch.setitem(route.endpoint.__globals__, "SANDBOX_ENABLED", True)
                 # require_api_key reads the module-global API_KEY; align it with
                 # the test key so these tests exercise language validation

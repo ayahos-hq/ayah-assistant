@@ -249,7 +249,8 @@ jobs:
 
   live-auth-smoke:
     name: live-auth-smoke
-    runs-on: ubuntu-latest
+    # Playwright does not support the ubuntu26.04 runner image yet.
+    runs-on: ubuntu-24.04
     needs: [contract, live-auth-smoke-gate]
     if: needs.live-auth-smoke-gate.outputs.enabled == 'true'
     timeout-minutes: 20

@@ -120,12 +120,7 @@ async def submit_job(
 ) -> SuccessEnvelope[SubmitJobResponse]:
     """Submit a job for sandbox execution"""
 
-    if not SANDBOX_ENABLED:
-        raise HTTPException(status_code=503, detail="sandbox service is disabled")
-
     require_api_key(x_api_key)
-
-    await _enforce_sandbox_rate_limit(request)
 
     if not req.source or len(req.source.strip()) == 0:
         raise HTTPException(status_code=400, detail="source code is required")
@@ -135,6 +130,11 @@ async def submit_job(
             status_code=400,
             detail="Unsupported language. Supported languages: python, javascript",
         )
+
+    if not SANDBOX_ENABLED:
+        raise HTTPException(status_code=503, detail="sandbox service is disabled")
+
+    await _enforce_sandbox_rate_limit(request)
 
     if req.timeout and (req.timeout < 1 or req.timeout > 300):
         raise HTTPException(status_code=400, detail="timeout must be between 1-300 seconds")

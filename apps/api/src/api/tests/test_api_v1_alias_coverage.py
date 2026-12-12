@@ -6,10 +6,11 @@ from pathlib import Path
 from fastapi.routing import APIRoute
 
 from api.main import app
+from api.routes.route_mounting import expanded_route_paths, iter_expanded_routes
 
 
 def test_api_v1_aliases_cover_key_routes():
-    paths = {route.path for route in app.routes}
+    paths = expanded_route_paths(app.routes)
     expected = {
         "/api/v1/auth/login",
         "/api/v1/search/query",
@@ -35,11 +36,11 @@ def test_checked_in_route_manifest_stays_aligned_with_key_contracts():
         if entry["include_in_schema"]
     }
     live_routes: set[tuple[str, str]] = set()
-    for route in app.routes:
+    for route, path in iter_expanded_routes(app.routes):
         if isinstance(route, APIRoute):
             for method in route.methods or set():
                 if method not in {"HEAD", "OPTIONS"}:
-                    live_routes.add((method, route.path))
+                    live_routes.add((method, path))
 
     # Routing is a hard cutover to /api/v1 (see commit 0ed53d09) — routes.json
     # confirms compatibility_aliases: [] for all of these, so there is no bare
