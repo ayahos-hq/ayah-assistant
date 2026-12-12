@@ -114,7 +114,7 @@ jobs:
           render_api_key = "dummy_key_for_plan"
           github_token = "dummy_token_for_plan"
           github_owner = "fuaadabdullah"
-          github_repo = "goblin-assistant"
+          github_repo = "ayah-assistant"
           environment = "production"
           EOF
 
@@ -219,5 +219,5 @@ jobs:
       - name: Check for required secrets
         run: |
           echo "Checking for required secrets configuration..."
-          echo "Required: RENDER_API_KEY"
+          echo "Required: FLY_API_TOKEN"
           echo "See: https://github.com/${{ github.repository }}/settings/secrets/actions"
