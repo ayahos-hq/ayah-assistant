@@ -179,6 +179,12 @@ test.describe('Live auth smoke', () => {
     await page.getByRole('button', { name: /sign in/i }).click();
 
     await expect(page).toHaveURL(/\/chat(?:[?#].*)?$/, { timeout: 90_000 });
+    // The token-response listener resolves asynchronously; wait for it
+    // before deciding which credential to send to the backend.
+    await expect
+      .poll(() => capturedToken, { timeout: 30_000 })
+      .not.toBeNull()
+      .catch(() => undefined);
 
     const accessToken = await readBrowserAccessToken(page);
     // Session may live in an httpOnly cookie instead of web storage; in
