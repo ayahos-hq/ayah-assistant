@@ -14,19 +14,82 @@ const liveAuthSkipReason =
   'Live auth smoke requires PLAYWRIGHT_TEST_BASE_URL, ' +
   'LIVE_AUTH_BACKEND_URL, LIVE_AUTH_EMAIL, and LIVE_AUTH_PASSWORD.';
 
+// A Supabase user access token carries role/aud "authenticated"; the anon
+// publishable key is also a JWT (role "anon") and must never be picked up
+// from storage or cookies by mistake.
+const isAuthenticatedJwt = (token: string): boolean => {
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(parts[1]!.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'),
+    ) as { aud?: unknown; role?: unknown };
+    return payload.role === 'authenticated' || payload.aud === 'authenticated';
+  } catch {
+    return false;
+  }
+};
+
+// @supabase/ssr stores the session in chunked cookies
+// (sb-<ref>-auth-token.0, .1, ...) whose joined value is
+// "base64-" + base64url(JSON session). Reassemble before extracting.
+const tokenFromCookies = (cookies: { name: string; value: string }[]): string | null => {
+  const chunks = new Map<string, { index: number; value: string }[]>();
+  for (const cookie of cookies) {
+    const match = cookie.name.match(/^(sb-.+-auth-token)(?:\.(\d+))?$/);
+    if (!match) continue;
+    const list = chunks.get(match[1]!) ?? [];
+    list.push({ index: match[2] ? Number(match[2]) : 0, value: cookie.value });
+    chunks.set(match[1]!, list);
+  }
+  for (const list of chunks.values()) {
+    const joined = list
+      .sort((a, b) => a.index - b.index)
+      .map((chunk) => decodeURIComponent(chunk.value))
+      .join('');
+    const encoded = joined.startsWith('base64-') ? joined.slice('base64-'.length) : joined;
+    const candidates = [joined];
+    try {
+      candidates.push(
+        Buffer.from(encoded.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'),
+      );
+    } catch {
+      // fall through with the raw value only
+    }
+    for (const candidate of candidates) {
+      const match = candidate.match(/"access_token"\s*:\s*"([^"]+)"/);
+      if (match?.[1] && isAuthenticatedJwt(match[1])) return match[1];
+      if (isAuthenticatedJwt(candidate.trim())) return candidate.trim();
+    }
+  }
+  return null;
+};
+
 const readBrowserAccessToken = async (page: Page): Promise<string | null> =>
   page.evaluate(() => {
     const extractAccessToken = (raw: string | null): string | null => {
       if (!raw) return null;
 
       const trimmed = raw.trim();
-      if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(trimmed)) {
+      const isUserJwt = (token: string): boolean => {
+        const parts = token.split('.');
+        if (parts.length !== 3) return false;
+        try {
+          const payload = JSON.parse(
+            atob(parts[1]!.replace(/-/g, '+').replace(/_/g, '/')),
+          ) as { aud?: unknown; role?: unknown };
+          return payload.role === 'authenticated' || payload.aud === 'authenticated';
+        } catch {
+          return false;
+        }
+      };
+      if (isUserJwt(trimmed)) {
         return trimmed;
       }
 
       try {
         const parsed = JSON.parse(trimmed) as unknown;
-        if (typeof parsed === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(parsed)) {
+        if (typeof parsed === 'string' && isUserJwt(parsed)) {
           return parsed;
         }
 
@@ -37,8 +100,8 @@ const readBrowserAccessToken = async (page: Page): Promise<string | null> =>
 
           const currentRecord = current as Record<string, unknown>;
           const directToken = currentRecord['access_token'];
-          if (typeof directToken === 'string' && directToken.trim()) {
-            return directToken;
+          if (typeof directToken === 'string' && isUserJwt(directToken.trim())) {
+            return directToken.trim();
           }
 
           const session = currentRecord['session'];
@@ -56,7 +119,7 @@ const readBrowserAccessToken = async (page: Page): Promise<string | null> =>
         }
       } catch {
         const match = trimmed.match(/"access_token"\s*:\s*"([^"]+)"/);
-        if (match?.[1]) return match[1];
+        if (match?.[1] && isUserJwt(match[1])) return match[1];
       }
 
       return null;
@@ -79,9 +142,6 @@ const readBrowserAccessToken = async (page: Page): Promise<string | null> =>
       const decodedValue = decodeURIComponent(rawValue.trim());
       const token = extractAccessToken(decodedValue);
       if (token) return token;
-      if (/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(decodedValue)) {
-        return decodedValue;
-      }
     }
 
     return null;
@@ -108,9 +168,7 @@ test.describe('Live auth smoke', () => {
     // that case replay the browser context cookies to the backend.
     const cookies = await page.context().cookies();
     const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-    const cookieToken = cookies
-      .map((c) => decodeURIComponent(c.value).match(/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/)?.[0])
-      .find(Boolean);
+    const cookieToken = tokenFromCookies(cookies);
     const bearerToken = accessToken || cookieToken;
     if (!bearerToken && !cookieHeader) {
       throw new Error('Expected a Supabase session token in browser storage or cookies');
