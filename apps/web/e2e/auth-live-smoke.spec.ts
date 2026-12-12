@@ -108,13 +108,17 @@ test.describe('Live auth smoke', () => {
     // that case replay the browser context cookies to the backend.
     const cookies = await page.context().cookies();
     const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-    if (!accessToken && !cookieHeader) {
+    const cookieToken = cookies
+      .map((c) => decodeURIComponent(c.value).match(/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/)?.[0])
+      .find(Boolean);
+    const bearerToken = accessToken || cookieToken;
+    if (!bearerToken && !cookieHeader) {
       throw new Error('Expected a Supabase session token in browser storage or cookies');
     }
 
     const response = await request.get(`${liveAuthBackendUrl}/api/v1/auth/me`, {
-      headers: accessToken
-        ? { Authorization: `Bearer ${accessToken}` }
+      headers: bearerToken
+        ? { Authorization: `Bearer ${bearerToken}` }
         : { Cookie: cookieHeader },
     });
 
