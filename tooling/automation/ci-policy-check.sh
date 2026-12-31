@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BRANCH_REGEX='^(feature|fix|refactor|infra)/'
+# dependabot/ branches are created by GitHub's Dependabot app, not by hand;
+# exempting them here is what lets dependency-update PRs pass this gate at all.
+BRANCH_REGEX='^(feature|fix|refactor|infra|dependabot)/'
 COMMIT_REGEX='^(feat|fix|refactor|infra|chore|docs|test|build|ci|perf|revert|style|deps|release|security)(\([a-z0-9._/ -]+\))?: .+'
 
 # Support both GitHub Actions and CircleCI environments
