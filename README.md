@@ -1,6 +1,38 @@
-# Goblin Assistant Monorepo
+# Ayah Assistant
 
-Goblin Assistant is organized as a monorepo for clearer ownership and faster developer/agent navigation.
+A multi-provider, privacy-first AI assistant with observable routing — the live beta of AyahOS, built and led by Fuaad Abdullah since 2025.
+
+![Ayah Assistant main interface](https://heyimfuaad.is-a.dev/projects/goblin-assistant-main-interface.png)
+
+**Live beta:** https://ayah-assistant.vercel.app
+**Case study:** https://heyimfuaad.is-a.dev/portfolio/ayah-assistant
+
+## Problem
+
+Single-provider assistants are brittle and hard to control: when the one provider rate-limits, degrades, or changes pricing, the product breaks with it, and users can't see why a given model answered. This needed to be multi-provider, privacy-first, and observable.
+
+## What I built
+
+- Chat interface paired with system status panels — provider health, latency, and routing behavior visible at a glance
+- A dedicated FastAPI routing gateway that owns provider selection, health scoring, response normalization, and cost telemetry, instead of calling providers directly from Next.js route handlers
+- Next.js (TypeScript, Tailwind) frontend on Vercel, Dockerized FastAPI backend, PostgreSQL for durable records, Redis for runtime cache and worker coordination
+- Workflow execution/orchestration tools and per-provider cost tracking
+- Monorepo layout: `apps/web`, `apps/api`, `packages/shared`, `docs` (details below)
+
+## What I measured
+
+- Live beta reachable at ayah-assistant.vercel.app (verified Dec 31, 2026).
+- Routing is policy-driven and multi-provider, with status panels surfacing provider health, latency, and usage — the transparency surface is the product feature, not a dashboard afterthought.
+- 565 test files in the repo tree; main is branch-protected behind 8 required status checks (merge-gates, policy, lint, contract, test-backend, test-frontend, api-cycles-gate, build).
+- No public usage, latency, or cost figures are published yet; beta numbers stay unpublished until they're measured well enough to stand behind.
+
+## Limits
+
+- Beta, solo-operated: sized for current traffic, not yet for 10× (the case study lists the concrete scaling changes).
+- The 429-triggered provider failover branch is design behavior; the committed code implements the scoring and provider-selection mechanics.
+- Some surfaces still carry pre-rename "Goblin" naming internally while the Ayah rename finishes.
+- Guest/demo access is intentionally limited; full capability sits behind authenticated use.
+
 
 ## Workspace Layout
 
