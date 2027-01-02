@@ -8,7 +8,7 @@ test.describe('Cross-browser Accessibility and Compatibility Tests', () => {
 
   test('should load the application in all browsers', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/Goblin Assistant/);
+    await expect(page).toHaveTitle(/Ayah Assistant/);
   });
 
   test('should have proper focus management', async ({ page }) => {

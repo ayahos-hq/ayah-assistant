@@ -19,8 +19,8 @@ export default function LoginHeader({ isRegister }: LoginHeaderProps) {
       </h2>
       <p className="text-muted">
         {isRegister
-          ? 'Create an account to save your Goblin Memory and keep your threads organized.'
-          : 'Sign in to access your Goblin Memory and pick up where you left off.'}
+          ? 'Create an account to save your Ayah Memory and keep your threads organized.'
+          : 'Sign in to access your Ayah Memory and pick up where you left off.'}
       </p>
     </div>
   );

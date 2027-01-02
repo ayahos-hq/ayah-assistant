@@ -5,11 +5,11 @@ describe('product catalog', () => {
   it('exposes the featured product experiences', () => {
     const featured = listFeaturedProducts().map((product) => product.name);
     expect(featured).toEqual([
-      'Research Goblin',
-      'Coding Goblin',
-      'Finance Goblin',
-      'Strategy Goblin',
-      'Operations Goblin',
+      'Research Ayah',
+      'Coding Ayah',
+      'Finance Ayah',
+      'Strategy Ayah',
+      'Operations Ayah',
     ]);
   });
 
@@ -20,7 +20,7 @@ describe('product catalog', () => {
   });
 
   it('provides a deterministic department fallback surface', () => {
-    expect(getProductForDepartment('research')?.name).toBe('Research Goblin');
+    expect(getProductForDepartment('research')?.name).toBe('Research Ayah');
     expect(getProductForDepartment('reasoning')?.departmentId).toBe('reasoning');
   });
 });

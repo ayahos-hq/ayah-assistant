@@ -8,14 +8,14 @@ const ChatPreviewPanel = () => {
   // serialization, no hydration mismatch on locale/trailing-slash edge cases.
   const loginHref = '/login';
   const samplePrompt =
-    "Hey Goblin, can you summarize last quarter's revenue and flag anything surprising?";
+    "Hey Ayah, can you summarize last quarter's revenue and flag anything surprising?";
   const loginWithPrompt = (prompt: string) =>
     `/login?from=${encodeURIComponent(`/chat?prompt=${encodeURIComponent(prompt)}`)}`;
 
   return (
     <div className="flex flex-col h-full">
       <div className="space-y-4">
-        <div className="text-xs text-muted">Goblin • demo preview</div>
+        <div className="text-xs text-muted">Ayah • demo preview</div>
         <div className="space-y-3">
           <div className="text-xs uppercase tracking-wide text-muted">You</div>
           <div className="max-w-[80%] text-right ml-auto">
@@ -81,7 +81,7 @@ const ChatPreviewPanel = () => {
             href={loginHref}
             className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-primary text-text-inverse font-medium"
           >
-            Sign in to Goblin →
+            Sign in to Ayah →
           </Link>
           <Link
             href="/login?mode=register"

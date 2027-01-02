@@ -143,7 +143,7 @@ describe('ChatView', () => {
     mockIsAuthenticated.mockReturnValue(false);
     render(<ChatView session={mockSession as never} isAdmin={false} />);
     // Component now renders inline login/preview UI instead of AuthPrompt
-    expect(screen.getByText('Sign in to Goblin →')).toBeInTheDocument();
+    expect(screen.getByText('Sign in to Ayah →')).toBeInTheDocument();
     expect(screen.queryByTestId('chat-composer')).not.toBeInTheDocument();
   });
 

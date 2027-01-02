@@ -15,7 +15,7 @@ export interface ProductExperience {
 export const PRODUCTS = {
   research: {
     id: 'research',
-    name: 'Research Goblin',
+    name: 'Research Ayah',
     departmentId: 'research',
     description: 'Turns open questions into sourced briefs, summaries, and deep dives.',
     surfaceTitle: 'Research briefs',
@@ -27,7 +27,7 @@ export const PRODUCTS = {
   },
   coding: {
     id: 'coding',
-    name: 'Coding Goblin',
+    name: 'Coding Ayah',
     departmentId: 'coding',
     description: 'Ships code, fixes bugs, and tightens implementation details.',
     surfaceTitle: 'Code delivery',
@@ -38,7 +38,7 @@ export const PRODUCTS = {
   },
   finance: {
     id: 'finance',
-    name: 'Finance Goblin',
+    name: 'Finance Ayah',
     departmentId: 'reasoning',
     description: 'Handles valuation, analysis, and decision support for money questions.',
     surfaceTitle: 'Finance analysis',
@@ -50,7 +50,7 @@ export const PRODUCTS = {
   },
   strategy: {
     id: 'strategy',
-    name: 'Strategy Goblin',
+    name: 'Strategy Ayah',
     departmentId: 'reasoning',
     description: 'Turns messy goals into plans, tradeoffs, and priorities.',
     surfaceTitle: 'Strategy notes',
@@ -62,7 +62,7 @@ export const PRODUCTS = {
   },
   operations: {
     id: 'operations',
-    name: 'Operations Goblin',
+    name: 'Operations Ayah',
     departmentId: 'tool_use',
     description: 'Builds repeatable workflows, structured actions, and execution plans.',
     surfaceTitle: 'Operations flow',
@@ -74,7 +74,7 @@ export const PRODUCTS = {
   },
   general: {
     id: 'general',
-    name: 'General Goblin',
+    name: 'General Ayah',
     departmentId: 'general',
     description: 'Handles broad requests that do not need a narrower product experience.',
     surfaceTitle: 'General help',

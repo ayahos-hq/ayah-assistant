@@ -81,7 +81,7 @@ class MockProvider(BaseProvider):
         del model
         prompt_lower = prompt.lower()
         if any(word in prompt_lower for word in ("hello", "hi", "hey")):
-            return "Hello! This is a mock response for Goblin Assistant."
+            return "Hello! This is a mock response for Ayah Assistant."
         if "code" in prompt_lower or "python" in prompt_lower:
             return "Mock response: focus on readable code, validation, and tests."
         if not prompt.strip():

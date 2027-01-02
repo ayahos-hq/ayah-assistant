@@ -115,7 +115,7 @@ describe('HomeScreen', () => {
     ).toHaveLength(2);
     expect(
       screen.getByText(
-        'Goblin would fetch the latest market data, summarize the earnings trend, and highlight valuation risks before you even sign in.'
+        'Ayah would fetch the latest market data, summarize the earnings trend, and highlight valuation risks before you even sign in.'
       )
     ).toBeInTheDocument();
     expect(screen.getByText('Open this demo')).toBeInTheDocument();

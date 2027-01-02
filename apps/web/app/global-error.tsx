@@ -158,7 +158,7 @@ function CriticalErrorCard({
     <div style={pageStyle}>
       <div style={cardStyle}>
         <CriticalErrorIcon />
-        <h1 style={titleStyle}>Goblin Assistant encountered a critical error</h1>
+        <h1 style={titleStyle}>Ayah Assistant encountered a critical error</h1>
         <p style={subtitleStyle}>The application crashed before the interface could fully load.</p>
         <CriticalErrorDetails error={error} errorId={errorId} />
         <CriticalErrorActions reset={reset} />

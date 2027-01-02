@@ -33,7 +33,7 @@ class TestInvoke:
         provider = _provider()
         result = await provider.invoke(prompt="hello there")
         assert "mock response" in result.text.lower()
-        assert "Goblin Assistant" in result.text
+        assert "Ayah Assistant" in result.text
 
     @pytest.mark.asyncio
     async def test_code_pattern(self):
@@ -61,7 +61,7 @@ class TestInvoke:
             messages=[{"role": "user", "content": "hey buddy"}],
             prompt="ignored",
         )
-        assert "Goblin Assistant" in result.text  # triggers greeting branch
+        assert "Ayah Assistant" in result.text  # triggers greeting branch
 
     @pytest.mark.asyncio
     async def test_model_override(self):

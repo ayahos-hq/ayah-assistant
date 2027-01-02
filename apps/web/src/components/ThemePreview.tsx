@@ -7,7 +7,7 @@ const THEME_STORAGE_KEY = 'goblinos-theme-preference'; // Align with core theme 
 const THEME_PRESETS = [
   {
     id: 'default',
-    name: 'Goblin Default',
+    name: 'Ayah Default',
     description: 'Original neon green + magenta stack',
     colors: { primary: '#06D06A', accent: '#FF2AA8', cta: '#FF6A1A' },
   },
