@@ -192,6 +192,9 @@ const PasskeyPanel: React.FC<PasskeyPanelProps> = ({ email, onSuccess, onError }
         isAuthenticated: true,
         isHydrated: true,
       });
+      // Refetch so the server-derived admin claim replaces the seeded interim
+      // value before any admin route renders (see ModularLoginForm).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.authValidate });
       setStatus('Passkey authentication successful');
       onSuccess();
     } catch (e) {

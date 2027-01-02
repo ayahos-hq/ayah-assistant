@@ -152,6 +152,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: [contract]
     timeout-minutes: 25
+    services:
+      rate-limit-redis:
+        image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -171,6 +181,14 @@ jobs:
 
       - name: Run API tests with coverage
         run: make test-api-coverage
+
+      - name: Verify distributed rate limiter over real HTTP and Redis
+        working-directory: apps/api
+        env:
+          ENVIRONMENT: test
+          AYAHOS_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services['rate-limit-redis'].ports[6379] }}/0
+          PYTHONPATH: src
+        run: python -m pytest src/api/tests/test_rate_limiter_http.py -q
 
   test-frontend:
     name: test-frontend
