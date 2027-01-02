@@ -15,7 +15,7 @@ from ..middleware import (
     SecurityHeadersMiddleware,
 )
 from ..observability.migration_metrics import migration_metrics
-from ..security_config import SecurityConfig, build_allowed_origins
+from ..security_config import PRODUCTION_ALLOWED_HEADERS, SecurityConfig, build_allowed_origins
 from .startup import is_true
 
 logger = structlog.get_logger()
@@ -204,5 +204,5 @@ def install_runtime_middlewares(app: FastAPI, *, environment: str) -> None:
         allow_origins=allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=(["*"] if environment != "production" else SecurityConfig.ALLOWED_HEADERS),
+        allow_headers=(["*"] if environment != "production" else list(PRODUCTION_ALLOWED_HEADERS)),
     )

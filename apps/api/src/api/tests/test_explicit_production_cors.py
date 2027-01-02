@@ -72,6 +72,7 @@ def test_runtime_production_never_uses_stale_import_time_origins(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     monkeypatch.setenv("LOCAL_LLM_API_KEY", "synthetic-test-key")
     monkeypatch.setattr(SecurityConfig, "ALLOWED_ORIGINS", [RETIRED_RENDER, LEGACY_FRONTEND])
+    monkeypatch.setattr(SecurityConfig, "ALLOWED_HEADERS", ["*"])
     app = FastAPI()
     install_runtime_middlewares(app, environment="production")
     with TestClient(app) as client:
@@ -85,3 +86,14 @@ def test_runtime_production_never_uses_stale_import_time_origins(monkeypatch):
             )
             assert (response.headers.get("access-control-allow-origin") == origin) is expected
             assert response.status_code == (200 if expected else 400)
+
+        for header, expected in [("Authorization", 200), ("X-Unexpected-Review-Header", 400)]:
+            response = client.options(
+                "/probe",
+                headers={
+                    "Origin": FRONTEND,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": header,
+                },
+            )
+            assert response.status_code == expected
