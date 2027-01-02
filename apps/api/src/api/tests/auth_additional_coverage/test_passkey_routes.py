@@ -1,113 +1,81 @@
-"""Passkey Routes auth coverage tests."""
+"""The obsolete passkey ceremony must fail closed until safely restored.
+
+Only synthetic fixtures are used; no real account, token, database or
+external authentication service is contacted.
+"""
 
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import FastAPI
 
-from api.auth.router import routes_passkey
-from api.auth.router.schemas import PasskeyAuthRequest, PasskeyRegistrationRequest
+from api.auth.router import _runtime, router, routes_passkey
 
 from .conftest import _user_model
 
 
-class TestPasskeyRoutes:
-    @pytest.mark.asyncio
-    async def test_passkey_register_and_auth_paths(self, monkeypatch):
-        user = _user_model(
-            passkey_credential_id="cred-1",
-            passkey_public_key="pub-1",
-        )
-        user_service = MagicMock()
-        user_service.get_user_by_email = AsyncMock(side_effect=[None, user, user, user, user])
-        user_service.update_user = AsyncMock()
-        user_service.update_user_last_login = AsyncMock()
-        monkeypatch.setattr(routes_passkey._ar, "UserService", lambda _db: user_service)
+@pytest.mark.asyncio
+@pytest.mark.parametrize("prefix", ["/auth", "/api/v1/auth"])
+@pytest.mark.parametrize("operation", ["challenge", "register", "auth"])
+async def test_unverified_passkey_ceremonies_cannot_mutate_or_mint_session(
+    monkeypatch, prefix, operation
+):
+    fake_user = _user_model(passkey_credential_id="fixture-id", passkey_public_key="fixture-key")
+    service = MagicMock()
+    service.get_user_by_email = AsyncMock(return_value=fake_user)
+    service.update_user = AsyncMock()
+    service.update_user_last_login = AsyncMock()
+    service_factory = MagicMock(return_value=service)
+    monkeypatch.setattr(_runtime, "UserService", service_factory)
 
-        with pytest.raises(HTTPException, match="User not found"):
-            await routes_passkey.register_passkey(
-                PasskeyRegistrationRequest(
-                    email="missing@example.com",
-                    credential_id="cred",
-                    public_key="pub",
-                ),
-                MagicMock(),
-            )
+    mint_session = AsyncMock()
+    mint_access = MagicMock(return_value="synthetic-only-access")
+    mint_refresh = MagicMock(return_value="synthetic-only-refresh")
+    set_cookies = MagicMock()
+    monkeypatch.setattr(routes_passkey, "_db_create_session", mint_session, raising=False)
+    monkeypatch.setattr(routes_passkey, "create_session_id", lambda _uid: "test-session", raising=False)
+    monkeypatch.setattr(routes_passkey, "create_access_token", mint_access, raising=False)
+    monkeypatch.setattr(routes_passkey, "create_refresh_token", mint_refresh, raising=False)
+    monkeypatch.setattr(routes_passkey, "_set_auth_cookies", set_cookies, raising=False)
+    monkeypatch.setattr(routes_passkey, "record_auth_event", MagicMock(), raising=False)
 
-        result = await routes_passkey.register_passkey(
-            PasskeyRegistrationRequest(
-                email="user@example.com",
-                credential_id="cred-2",
-                public_key="pub-2",
-            ),
-            MagicMock(),
-        )
-        assert result["message"] == "Passkey registered successfully"
+    app = FastAPI()
+    app.include_router(router)
+    app.include_router(router, prefix="/api/v1")
 
-        with pytest.raises(HTTPException, match="Invalid credential ID"):
-            await routes_passkey.authenticate_passkey(
-                PasskeyAuthRequest(
-                    email="user@example.com",
-                    credential_id="wrong",
-                    authenticator_data="auth",
-                    client_data_json="client",
-                    signature="sig",
-                ),
-                Response(),
-                MagicMock(),
-            )
+    db_called = MagicMock()
 
-        inactive = _user_model(
-            passkey_credential_id="cred-1",
-            passkey_public_key="pub-1",
-            is_active=False,
-        )
-        user_service.get_user_by_email = AsyncMock(side_effect=[inactive, user, user])
-        with pytest.raises(HTTPException, match="inactive"):
-            await routes_passkey.authenticate_passkey(
-                PasskeyAuthRequest(
-                    email="inactive@example.com",
-                    credential_id="cred-1",
-                    authenticator_data="auth",
-                    client_data_json="client",
-                    signature="sig",
-                ),
-                Response(),
-                MagicMock(),
-            )
+    async def fake_db():
+        db_called()
+        return MagicMock()
 
-        with pytest.raises(HTTPException, match="Invalid passkey authentication data"):
-            await routes_passkey.authenticate_passkey(
-                PasskeyAuthRequest(
-                    email="user@example.com",
-                    credential_id="cred-1",
-                    authenticator_data="",
-                    client_data_json="client",
-                    signature="sig",
-                ),
-                Response(),
-                MagicMock(),
-            )
+    app.dependency_overrides[_runtime.get_db] = fake_db
+    payloads = {
+        "challenge": {"email": "user@example.com"},
+        "register": {
+            "email": "user@example.com", "credential_id": "unverified-fixture",
+            "public_key": "unverified-fixture",
+        },
+        "auth": {
+            "email": "user@example.com", "credential_id": "fixture-id",
+            "authenticator_data": "unverified-fixture", "client_data_json": "unverified-fixture",
+            "signature": "unverified-fixture",
+        },
+    }
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://unit.test"
+    ) as client:
+        response = await client.post(f"{prefix}/passkey/{operation}", json=payloads[operation])
 
-        monkeypatch.setattr(routes_passkey, "create_session_id", lambda _uid: "session-1")
-        monkeypatch.setattr(routes_passkey, "_db_create_session", AsyncMock())
-        monkeypatch.setattr(routes_passkey, "create_access_token", lambda **_kwargs: "access-token")
-        monkeypatch.setattr(routes_passkey, "create_refresh_token", lambda *_args: "refresh-token")
-        set_cookies = MagicMock()
-        monkeypatch.setattr(routes_passkey, "_set_auth_cookies", set_cookies)
-
-        success = await routes_passkey.authenticate_passkey(
-            PasskeyAuthRequest(
-                email="user@example.com",
-                credential_id="cred-1",
-                authenticator_data="auth",
-                client_data_json="client",
-                signature="sig",
-            ),
-            Response(),
-            MagicMock(),
-        )
-
-        assert success.data.access_token == "access-token"
-        assert set_cookies.called
-        assert (await routes_passkey.get_passkey_challenge())["challenge"]
+    assert response.status_code == 503
+    assert "Set-Cookie" not in response.headers
+    assert "synthetic-only" not in response.text
+    db_called.assert_not_called()
+    service_factory.assert_not_called()
+    service.update_user.assert_not_awaited()
+    service.update_user_last_login.assert_not_awaited()
+    mint_session.assert_not_awaited()
+    mint_access.assert_not_called()
+    mint_refresh.assert_not_called()
+    set_cookies.assert_not_called()
