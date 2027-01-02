@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Test review output handling offline
+        run: python -m unittest discover -s tooling/automation -p test_ai_review.py -v
+
       - name: Run AI review
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -40,7 +43,9 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const review = fs.readFileSync('/tmp/review.md', 'utf8');
+            const raw = fs.readFileSync('/tmp/review.md', 'utf8').trim();
+            const unavailable = !raw || raw.includes('<!-- ai-review-unavailable -->');
+            const review = raw || '<!-- ai-review-comment -->\n<!-- ai-review-unavailable -->\n_AI review returned no usable content. Manual review is required._';
 
             const comments = await github.rest.issues.listComments({
               owner: context.repo.owner,
@@ -66,4 +71,7 @@ jobs:
                 issue_number: context.payload.pull_request.number,
                 body: review,
               });
+            }
+            if (unavailable) {
+              core.setFailed('AI review unavailable; manual review required.');
             }
