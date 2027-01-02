@@ -17,7 +17,6 @@ DEFAULT_LOCAL_ORIGINS = [
 
 CANONICAL_PUBLIC_ORIGINS = [
     "https://goblin-assistant.vercel.app",
-    "https://goblin-backend-dt30.onrender.com",
 ]
 
 PRODUCTION_ALLOWED_HEADERS = [
@@ -46,7 +45,7 @@ def _dedupe_origins(origins: List[str]) -> List[str]:
 
 def build_allowed_origins(environment: str, raw_origins: str) -> List[str]:
     """
-    Build allowed CORS origins with canonical/public fallback behavior.
+    Build CORS origins; production trusts only explicit operator configuration.
 
     This compatibility helper is intentionally explicit for tests and callers
     that validate production/development CORS policy assembly.
@@ -60,7 +59,7 @@ def build_allowed_origins(environment: str, raw_origins: str) -> List[str]:
                 os.getenv("BACKEND_URL", ""),
             ]
         )
-        return _dedupe_origins(parsed_custom + dynamic + CANONICAL_PUBLIC_ORIGINS)
+        return _dedupe_origins(parsed_custom + dynamic)
 
     return _dedupe_origins(parsed_custom + DEFAULT_LOCAL_ORIGINS + CANONICAL_PUBLIC_ORIGINS)
 
@@ -69,8 +68,8 @@ def _resolve_origins(environment: str) -> List[str]:
     """
     Resolve CORS origins based on environment.
 
-    For production, only CANONICAL_PUBLIC_ORIGINS are allowed.
-    For development, local origins are used.
+    Production uses only explicit configured origins.
+    Development keeps local and legacy frontend defaults.
 
     This logic ensures production does not accidentally allow
     development-only origins.
@@ -193,8 +192,13 @@ class SecurityConfig:
                     "🚨 CRITICAL: Debug mode is enabled in production! Set DEBUG=false."
                 )
 
-            if not os.getenv("ALLOWED_ORIGINS"):
-                warnings.append("🚨 CRITICAL: No ALLOWED_ORIGINS configured for production CORS.")
+            if not any(
+                os.getenv(name, "").strip()
+                for name in ("ALLOWED_ORIGINS", "FRONTEND_URL", "BACKEND_URL")
+            ):
+                warnings.append(
+                    "🚨 CRITICAL: No ALLOWED_ORIGINS or explicit FRONTEND_URL/BACKEND_URL configured for production CORS."
+                )
 
             if not os.getenv("LOCAL_LLM_API_KEY"):
                 warnings.append(
