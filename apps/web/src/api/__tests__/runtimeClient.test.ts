@@ -230,6 +230,7 @@ describe('runtimeClient runtime delegation', () => {
           return { done: false, value };
         },
         cancel: async () => undefined,
+        releaseLock: () => undefined,
       }),
     };
 

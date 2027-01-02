@@ -115,6 +115,7 @@ export interface EmergencyLogoutResponse {
 export interface ValidateTokenResponse {
   valid: boolean;
   user?: User | undefined;
+  is_admin?: boolean | undefined;
   expires_in?: number | undefined;
 }
 
@@ -339,7 +340,8 @@ export interface RuntimeClient {
     onComplete?: (response: TaskResponse) => void,
     code?: string,
     provider?: string,
-    model?: string
+    model?: string,
+    signal?: AbortSignal
   ): Promise<void>;
   setProviderApiKey(provider: string, key: string): Promise<void>;
   storeApiKey(provider: string, key: string): Promise<void>;

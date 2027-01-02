@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """AI code review script — called by .github/workflows/pr-review.yml."""
 
+import json
 import os
 import sys
-
-import json
+import urllib.error
 import urllib.request
 
 MAX_DIFF_CHARS = 12_000  # Groq free-tier request limit; larger diffs 413
@@ -38,7 +38,7 @@ caught by the linter. Only flag things a human reviewer would block on.\
 def truncate_diff(diff: str) -> str:
     if len(diff) <= MAX_DIFF_CHARS:
         return diff
-    return diff[:MAX_DIFF_CHARS] + "\n\n[diff truncated — showing first 80k characters]"
+    return diff[:MAX_DIFF_CHARS] + "\n\n[diff truncated — showing first 12k characters]"
 
 
 def build_user_message(diff: str) -> str:
@@ -55,7 +55,7 @@ def build_user_message(diff: str) -> str:
     return "\n\n".join(parts)
 
 
-def review(diff: str) -> str:
+def review(diff: str) -> str | None:
     api_key = os.environ["GROQ_API_KEY"]
     payload = json.dumps(
         {
@@ -81,6 +81,28 @@ def review(diff: str) -> str:
     return data["choices"][0]["message"]["content"]
 
 
+REVIEW_MARKER = "<!-- ai-review-comment -->"
+UNAVAILABLE_MARKER = "<!-- ai-review-unavailable -->"
+
+
+def format_review_result(content: str | None, *, truncated: bool) -> str:
+    """Never post empty output or falsely imply complete review of a partial diff."""
+    if not isinstance(content, str) or not content.strip():
+        return (
+            f"{REVIEW_MARKER}\n{UNAVAILABLE_MARKER}\n"
+            "_AI review returned no usable content. Manual review is required._"
+        )
+    result = content.strip()
+    if not result.startswith(REVIEW_MARKER):
+        result = f"{REVIEW_MARKER}\n{result}"
+    if truncated:
+        result += (
+            "\n\n> Partial review: only the first 12,000 diff characters were supplied. "
+            "Review the remaining changes manually."
+        )
+    return result
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         print("Usage: ai_review.py <diff_file>", file=sys.stderr)
@@ -94,7 +116,12 @@ def main() -> None:
         print("<!-- ai-review-comment -->\n_No diff to review._")
         return
 
-    print(review(diff))
+    try:
+        content = review(diff)
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError):
+        # Do not expose provider responses, credentials, or mark a missing review as LGTM.
+        content = None
+    print(format_review_result(content, truncated=len(diff) > MAX_DIFF_CHARS))
 
 
 if __name__ == "__main__":

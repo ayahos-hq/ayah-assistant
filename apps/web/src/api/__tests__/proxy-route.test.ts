@@ -35,6 +35,34 @@ describe('/api/[...path] route', () => {
     await expect(response.json()).resolves.toEqual({ access_token: 'jwt-token' });
   });
 
+  it('preserves no-store on passkey mitigation responses', async () => {
+    const detail = 'Passkey authentication is temporarily unavailable. Use another sign-in method.';
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await POST(
+      new Request('http://localhost/api/auth/passkey/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'test@example.com' }),
+      }),
+      { params: Promise.resolve({ path: ['auth', 'passkey', 'challenge'] }) }
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/auth/passkey/challenge'),
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual({ detail });
+  });
+
   it('forwards costs prefix requests to the routing costs backend namespace', async () => {
     const fetchMock = vi
       .fn()
@@ -90,5 +118,62 @@ describe('/api/[...path] route', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({ detail: 'Not found' });
+  });
+
+  it('forwards the live chat SSE route before upstream EOF and propagates cancellation', async () => {
+    const encoder = new TextEncoder();
+    const cancel = vi.fn();
+    let terminate: (() => void) | undefined;
+    const upstream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"content":"first"}\n\n'));
+        terminate = () => controller.close();
+      },
+      cancel,
+    });
+    const requestAbort = new AbortController();
+    const fetchMock = vi.fn().mockResolvedValue(new Response(upstream, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream', 'X-Correlation-ID': 'cid-stream' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = POST(new Request('http://localhost/api/chat/stream', {
+      method: 'POST',
+      body: JSON.stringify({ conversation_id: 'demo', message: 'Hello' }),
+      signal: requestAbort.signal,
+    }), { params: Promise.resolve({ path: ['chat', 'stream'] }) });
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let returned = false;
+    try {
+      const result = await Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => {
+          timeout = setTimeout(() => reject(new Error('chat proxy buffered SSE through EOF')), 500);
+        }),
+      ]);
+      returned = true;
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/chat/stream'),
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(result.status).toBe(200);
+      expect(result.headers.get('Content-Type')).toContain('text/event-stream');
+      expect(result.headers.get('X-Correlation-ID')).toBe('cid-stream');
+      expect(result.headers.get('Cache-Control')).toBe('no-store, no-transform');
+      expect(result.headers.get('X-Accel-Buffering')).toBe('no');
+      const reader = result.body!.getReader();
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain('"first"');
+      await reader.cancel('visitor stopped');
+      expect(cancel).toHaveBeenCalledTimes(1);
+      requestAbort.abort();
+      expect((fetchMock.mock.calls[0]?.[1] as RequestInit).signal?.aborted).toBe(true);
+    } finally {
+      clearTimeout(timeout);
+      if (!returned) {
+        terminate?.();
+        await pending;
+      }
+    }
   });
 });

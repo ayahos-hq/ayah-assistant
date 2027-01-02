@@ -18,6 +18,8 @@ from ..storage.cache import cache
 
 logger = logging.getLogger(__name__)
 
+_LEGACY_DEFAULT_JWT_SECRET = "fallback-secret-key-change-in-production"
+
 
 class OpsSecurityConfig:
     """Security configuration for operational endpoints"""
@@ -31,7 +33,7 @@ class OpsSecurityConfig:
 
     # Authentication requirements
     REQUIRE_AUTH = os.getenv("OPS_REQUIRE_AUTH", "true").lower() == "true"
-    JWT_SECRET = os.getenv("JWT_SECRET_KEY", "fallback-secret-key-change-in-production")
+    JWT_SECRET = os.getenv("JWT_SECRET_KEY", "")
     JWT_ALGORITHM = "HS256"
     JWT_EXPIRATION_HOURS = int(os.getenv("OPS_JWT_EXPIRATION_HOURS", "24"))
 
@@ -84,11 +86,23 @@ class OpsSecurityMiddleware:
     ) -> Dict[str, Any]:
         """Authenticate request for ops endpoints"""
         if not OpsSecurityConfig.REQUIRE_AUTH:
+            if OpsSecurityConfig.ENVIRONMENT == "production":
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Ops authentication configuration unavailable",
+                )
             return {
                 "user": "anonymous",
                 "authenticated": False,
                 "permissions": ["read"],
             }
+
+        secret = OpsSecurityConfig.JWT_SECRET
+        if not secret or not secret.strip() or secret.strip() == _LEGACY_DEFAULT_JWT_SECRET:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Ops authentication configuration unavailable",
+            )
 
         if not credentials:
             raise HTTPException(
@@ -101,7 +115,7 @@ class OpsSecurityMiddleware:
             # Decode JWT token
             payload = jwt.decode(
                 credentials.credentials,
-                OpsSecurityConfig.JWT_SECRET,
+                secret,
                 algorithms=[OpsSecurityConfig.JWT_ALGORITHM],
             )
 
@@ -268,6 +282,22 @@ def require_ops_access(operation: str = "read"):
             # Authenticate request
             auth_result = await ops_security.authenticate_request(request, credentials)
 
+            # Optional authentication in non-production permits anonymous reads,
+            # never mutation or debug actions even when the environment allows them.
+            if operation != "read" and auth_result.get("authenticated") is not True:
+                await ops_security.log_audit_event(
+                    request,
+                    auth_result.get("user", "anonymous"),
+                    operation,
+                    "ops_endpoint",
+                    False,
+                    {"reason": "anonymous_nonread_denied"},
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Authenticated operator required for non-read operations",
+                )
+
             # Check rate limiting
             client_id = auth_result.get("user", "anonymous")
             if not await ops_security.check_rate_limit(client_id):
@@ -378,7 +408,9 @@ def validate_ops_security() -> List[str]:
 
     # Check JWT secret in production
     if OpsSecurityConfig.ENVIRONMENT == "production":
-        if OpsSecurityConfig.JWT_SECRET == "fallback-secret-key-change-in-production":
+        if not OpsSecurityConfig.JWT_SECRET or not OpsSecurityConfig.JWT_SECRET.strip():
+            warnings.append("CRITICAL: Missing JWT secret in production!")
+        elif OpsSecurityConfig.JWT_SECRET.strip() == _LEGACY_DEFAULT_JWT_SECRET:
             warnings.append("CRITICAL: Using default JWT secret in production!")
 
         if not OpsSecurityConfig.REQUIRE_AUTH:

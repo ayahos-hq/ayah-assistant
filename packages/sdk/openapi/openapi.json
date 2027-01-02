@@ -4834,6 +4834,11 @@
       "TokenValidationResponse": {
         "description": "Response for token validation endpoint.",
         "properties": {
+          "is_admin": {
+            "default": false,
+            "title": "Is Admin",
+            "type": "boolean"
+          },
           "user": {
             "anyOf": [
               {

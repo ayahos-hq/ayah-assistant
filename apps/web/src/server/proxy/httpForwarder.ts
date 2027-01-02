@@ -28,7 +28,11 @@ async function fetchWithTimeout(
   try {
     return await fetch(url, {
       ...options,
-      signal: controller.signal,
+      // Retain the caller's disconnect signal after the response headers
+      // arrive; the 10s timeout below limits only connect/response start.
+      signal: options.signal
+        ? AbortSignal.any([options.signal, controller.signal])
+        : controller.signal,
     });
   } finally {
     clearTimeout(timeout);
@@ -64,6 +68,7 @@ async function buildRequestInit(req: Request): Promise<RequestInit> {
   const requestInit: RequestInit = {
     method: req.method,
     headers: buildHeaders(req),
+    signal: req.signal,
   };
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -83,6 +88,26 @@ function buildBackendUrl(req: Request, backendBasePath: string, suffixPath = '')
   return `${BACKEND_URL}${backendBasePath}${suffix}${query ? `?${query}` : ''}`;
 }
 
+function buildStreamingResponse(
+  response: Response,
+  headers: Headers,
+  contentType: string
+): Response {
+  if (!response.body) {
+    return NextResponse.json({ detail: 'Backend returned no streaming body' }, { status: 502 });
+  }
+  // Hand ownership of the network body to Next's response. Do not buffer
+  // until EOF, recode the bytes, or time-limit a healthy open SSE response.
+  // Cancellation of the returned stream propagates to the fetch body.
+  headers.set('Content-Type', contentType);
+  headers.set('Cache-Control', 'no-store, no-transform');
+  headers.set('X-Accel-Buffering', 'no');
+  return new NextResponse(response.body, {
+    status: response.status,
+    headers,
+  });
+}
+
 export async function forwardRequest(
   req: Request,
   backendBasePath: string,
@@ -99,6 +124,12 @@ export async function forwardRequest(
       nextHeaders.set('X-Correlation-ID', correlationId);
     }
 
+    // Do not strip an upstream prohibition on storing the response.
+    const cacheControl = response.headers.get('cache-control');
+    if (cacheControl?.split(',').some((directive) => directive.trim().toLowerCase() === 'no-store')) {
+      nextHeaders.set('Cache-Control', 'no-store');
+    }
+
     const contentType = response.headers.get('content-type') || '';
     if (contentType.toLowerCase().includes('application/json')) {
       const payload = (await safeJson(response)) ?? {
@@ -108,6 +139,10 @@ export async function forwardRequest(
         status: response.status,
         headers: nextHeaders,
       });
+    }
+
+    if (contentType.split(';', 1)[0]?.trim().toLowerCase() === 'text/event-stream') {
+      return buildStreamingResponse(response, nextHeaders, contentType);
     }
 
     const payload = await response.text();

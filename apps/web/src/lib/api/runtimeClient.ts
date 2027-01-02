@@ -1,5 +1,5 @@
 import { streamRuntimeTask } from '@/api/runtime-stream';
-import { hasMockFallbackSignal } from './fallback';
+import { hasMockFallbackSignal, RuntimeStreamUnconfirmedError } from './fallback';
 import type {
   CostSummary,
   GoblinStats,
@@ -68,7 +68,15 @@ const runtimeClientImpl: RuntimeClient = {
         model,
         metadata: { source: 'runtime-client', goblin },
       });
-      return response.content || '';
+      if (
+        typeof response.provider === 'string' && response.provider.trim().toLowerCase() === 'mock'
+      ) {
+        throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
+      }
+      if (typeof response.content !== 'string' || !response.content.trim()) {
+        throw new RuntimeStreamUnconfirmedError('Runtime returned no confirmed answer.');
+      }
+      return response.content;
     } catch (error) {
       const errorObj = error as any;
       const backendError =
@@ -79,13 +87,9 @@ const runtimeClientImpl: RuntimeClient = {
         errorObj?.message;
 
       if (hasMockFallbackSignal(backendError)) {
-        const fallbackResponse = await apiClient.chatCompletion(
-          [{ role: 'user', content: prompt }],
-          model
-        );
-        return typeof fallbackResponse === 'string'
-          ? fallbackResponse
-          : String(fallbackResponse ?? '');
+        // A denied/unavailable provider is not authorization to send the
+        // same prompt through a different endpoint or default provider.
+        throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
       }
 
       throw error;
@@ -99,9 +103,17 @@ const runtimeClientImpl: RuntimeClient = {
     onComplete?: (response: TaskResponse) => void,
     code?: string,
     provider?: string,
-    model?: string
+    model?: string,
+    signal?: AbortSignal
   ): Promise<void> {
+    const ensureNotCancelled = () => {
+      if (signal?.aborted) {
+        throw new RuntimeStreamUnconfirmedError('Runtime stream cancelled before completion.');
+      }
+    };
+    ensureNotCancelled();
     const conversationId = await ensureRuntimeConversation();
+    ensureNotCancelled();
     const prompt = buildRuntimePrompt(goblin, task, code);
     await streamRuntimeTask(
       {
@@ -110,6 +122,7 @@ const runtimeClientImpl: RuntimeClient = {
         provider,
         model,
         goblin,
+        ...(signal ? { signal } : {}),
       },
       {
         onChunk,
