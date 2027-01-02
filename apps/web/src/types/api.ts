@@ -340,7 +340,8 @@ export interface RuntimeClient {
     onComplete?: (response: TaskResponse) => void,
     code?: string,
     provider?: string,
-    model?: string
+    model?: string,
+    signal?: AbortSignal
   ): Promise<void>;
   setProviderApiKey(provider: string, key: string): Promise<void>;
   storeApiKey(provider: string, key: string): Promise<void>;
