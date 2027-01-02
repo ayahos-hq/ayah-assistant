@@ -17,6 +17,27 @@ from ..core.error_types import ErrorType
 from ..core.redis_client import get_redis_client
 from ..observability.telemetry import set_rate_limiter_degraded
 
+# Read, check, and charge both fixed-window counters in one Redis operation.
+# The current backend is a single logical Redis client; separate GET and INCR
+# operations let concurrent requests all observe the same remaining budget.
+_RATE_LIMIT_SCRIPT = """
+local minute = tonumber(redis.call('GET', KEYS[1]) or '0')
+local hour = tonumber(redis.call('GET', KEYS[2]) or '0')
+local minute_limit = tonumber(ARGV[1])
+local hour_limit = tonumber(ARGV[2])
+if minute >= minute_limit then
+    return {0, 0, 0}
+end
+if hour >= hour_limit then
+    return {1, 0, 0}
+end
+redis.call('INCR', KEYS[1])
+redis.call('EXPIRE', KEYS[1], 60)
+redis.call('INCR', KEYS[2])
+redis.call('EXPIRE', KEYS[2], 3600)
+return {2, minute_limit - minute - 1, hour_limit - hour - 1}
+"""
+
 
 def _trusted_proxy_networks() -> list[Any]:
     raw = os.getenv("TRUSTED_PROXY_CIDRS", "")
@@ -142,7 +163,7 @@ class RateLimiter:
 
     def _get_client_identifier(self, request: Request) -> str:
         """Get unique client identifier from request."""
-        # Prefer bucketing by the (unverified) bearer token's subject, so a
+        # Prefer bucketing by the locally verified bearer token's subject, so a
         # logged-in user's limit follows them across IPs/proxies.
         user_id = _bucket_user_id(request)
         if user_id:
@@ -220,12 +241,17 @@ class RateLimiter:
         now = datetime.utcnow()
         try:
             redis_client = await get_redis_client()
-            # Check minute window
             minute_key = f"rate_limit:minute:{client_id}:{now.strftime('%Y%m%d%H%M')}"
-            minute_count = await redis_client.get(minute_key)
-            minute_count = int(minute_count) if minute_count else 0
-
-            if minute_count >= self.requests_per_minute:
+            hour_key = f"rate_limit:hour:{client_id}:{now.strftime('%Y%m%d%H')}"
+            decision, remaining_minute, remaining_hour = await redis_client.eval(
+                _RATE_LIMIT_SCRIPT,
+                2,
+                minute_key,
+                hour_key,
+                self.requests_per_minute,
+                self.requests_per_hour,
+            )
+            if decision == 0:
                 reset_at = (now + timedelta(seconds=60 - now.second)).isoformat()
                 return {
                     "allowed": False,
@@ -233,13 +259,7 @@ class RateLimiter:
                     "reset_at": reset_at,
                     "limit_type": "minute",
                 }
-
-            # Check hour window
-            hour_key = f"rate_limit:hour:{client_id}:{now.strftime('%Y%m%d%H')}"
-            hour_count = await redis_client.get(hour_key)
-            hour_count = int(hour_count) if hour_count else 0
-
-            if hour_count >= self.requests_per_hour:
+            if decision == 1:
                 reset_at = (now + timedelta(minutes=60 - now.minute)).isoformat()
                 return {
                     "allowed": False,
@@ -247,19 +267,12 @@ class RateLimiter:
                     "reset_at": reset_at,
                     "limit_type": "hour",
                 }
-
-            # Increment counters
-            pipe = redis_client.pipeline()
-            pipe.incr(minute_key)
-            pipe.expire(minute_key, 60)
-            pipe.incr(hour_key)
-            pipe.expire(hour_key, 3600)
-            await pipe.execute()
-
+            if decision != 2:
+                raise ValueError("Unexpected Redis rate-limit decision")
             return {
                 "allowed": True,
-                "remaining_minute": self.requests_per_minute - minute_count - 1,
-                "remaining_hour": self.requests_per_hour - hour_count - 1,
+                "remaining_minute": remaining_minute,
+                "remaining_hour": remaining_hour,
                 "limit_type": "ok",
             }
         except Exception:
