@@ -23,7 +23,7 @@ def test_build_allowed_origins_keeps_public_frontend_in_development():
     origins = build_allowed_origins(environment="development", raw_origins="")
 
     assert "https://goblin-assistant.vercel.app" in origins
-    assert "https://goblin-backend-dt30.onrender.com" in origins
+    assert "https://goblin-backend-dt30.onrender.com" not in origins
     assert "http://localhost:3000" in origins
 
 
@@ -35,7 +35,7 @@ def test_build_allowed_origins_appends_canonical_public_origins():
 
     assert origins[0] == "https://example.com"
     assert "https://goblin-assistant.vercel.app" in origins
-    assert "https://goblin-backend-dt30.onrender.com" in origins
+    assert "https://goblin-backend-dt30.onrender.com" not in origins
 
 
 def test_build_allowed_origins_uses_dynamic_env_origins(monkeypatch):
@@ -46,7 +46,7 @@ def test_build_allowed_origins_uses_dynamic_env_origins(monkeypatch):
 
     assert "https://frontend.example.com" in origins
     assert "https://backend.example.com" in origins
-    assert "https://goblin-assistant.vercel.app" in origins
+    assert "https://goblin-assistant.vercel.app" not in origins
 
 
 def test_security_config_validate_config_reports_missing_prod_settings(
@@ -54,6 +54,8 @@ def test_security_config_validate_config_reports_missing_prod_settings(
 ):
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("FRONTEND_URL", raising=False)
+    monkeypatch.delenv("BACKEND_URL", raising=False)
     monkeypatch.delenv("LOCAL_LLM_API_KEY", raising=False)
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)

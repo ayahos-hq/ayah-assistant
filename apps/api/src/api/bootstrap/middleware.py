@@ -15,7 +15,7 @@ from ..middleware import (
     SecurityHeadersMiddleware,
 )
 from ..observability.migration_metrics import migration_metrics
-from ..security_config import SecurityConfig
+from ..security_config import SecurityConfig, build_allowed_origins
 from .startup import is_true
 
 logger = structlog.get_logger()
@@ -25,8 +25,7 @@ def resolve_runtime_origins(*, environment: str, configured: list[str]) -> list[
     """Enforce the production CORS origin policy at startup (fail fast).
 
     Production refuses to boot without an explicit ``ALLOWED_ORIGINS`` (or
-    ``FRONTEND_URL``/``BACKEND_URL``) setting — even though canonical fallbacks
-    from :mod:`api.security_config` exist — and rejects a ``"*"`` wildcard
+    ``FRONTEND_URL``/``BACKEND_URL``) setting and rejects a ``"*"`` wildcard
     combined with ``allow_credentials=True``. Non-production environments keep
     the permissive behavior for local development.
     """
@@ -39,15 +38,14 @@ def resolve_runtime_origins(*, environment: str, configured: list[str]) -> list[
         )
     if not configured:
         raise RuntimeError(
-            "Refusing to start: no CORS origins resolved for production. "
-            "Set ALLOWED_ORIGINS (or FRONTEND_URL/BACKEND_URL) to explicit origins."
+            "Refusing to start: no CORS origins resolved for production (no explicit ALLOWED_ORIGINS "
+            "or FRONTEND_URL/BACKEND_URL). Set explicit origins."
         )
-    explicit = os.getenv("ALLOWED_ORIGINS") or os.getenv("FRONTEND_URL") or os.getenv("BACKEND_URL")
-    if not explicit:
+    explicit = build_allowed_origins(environment, os.getenv("ALLOWED_ORIGINS", ""))
+    if not explicit or any(origin not in explicit for origin in configured):
         raise RuntimeError(
-            "Refusing to start: no explicit ALLOWED_ORIGINS (or FRONTEND_URL/BACKEND_URL) "
-            "configured for production. Set explicit origins; canonical fallbacks are not "
-            "sufficient evidence of operator intent."
+            "Refusing to start: CORS origins must be explicitly configured for production. "
+            "Set ALLOWED_ORIGINS (or FRONTEND_URL/BACKEND_URL); no implicit defaults are trusted."
         )
     return configured
 
@@ -186,7 +184,12 @@ def install_runtime_middlewares(app: FastAPI, *, environment: str) -> None:
 
     allowed_origins = list(SecurityConfig.ALLOWED_ORIGINS)
     if environment == "production":
-        resolve_runtime_origins(environment=environment, configured=allowed_origins)
+        # Resolve the production policy at startup from actual operator settings,
+        # never a cached development/default list imported earlier.
+        allowed_origins = resolve_runtime_origins(
+            environment=environment,
+            configured=build_allowed_origins(environment, os.getenv("ALLOWED_ORIGINS", "")),
+        )
 
     if "*" in allowed_origins and environment != "production":
         logger.warning(
