@@ -48,7 +48,13 @@ async def test_circuit_breaker_status_error_detail():
 
 
 @pytest.mark.asyncio
-async def test_circuit_breaker_reset_error_detail():
+async def test_circuit_breaker_reset_error_detail(monkeypatch):
+    # This handler-error unit test assumes a signed operator was already
+    # authenticated. Anonymous mutation denial is covered via HTTP tests.
+    monkeypatch.setattr(
+        "api.ops.security.ops_security.authenticate_request",
+        AsyncMock(return_value={"user": "synthetic-operator", "authenticated": True, "permissions": ["ops"]}),
+    )
     with patch("api.ops_routes.circuit_breakers.CircuitBreaker", side_effect=Exception("boom")):
         with pytest.raises(Exception) as exc:
             await reset_circuit_breaker(_request(), "provider-x")
