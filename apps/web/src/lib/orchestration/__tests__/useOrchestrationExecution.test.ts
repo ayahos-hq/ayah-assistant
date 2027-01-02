@@ -33,6 +33,9 @@ const mockRuntimeClient = {
 describe('useOrchestrationExecution', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockParseOrchestration.mockReset();
+    mockExecuteTaskStreaming.mockReset();
+    mockExecuteTask.mockReset();
     vi.useFakeTimers();
   });
 
@@ -105,8 +108,9 @@ describe('useOrchestrationExecution', () => {
       await result.current.executeOrchestration('bad input', 'code');
     });
 
-    // Should dispatch an error or complete state
+    // A failed parser must not bypass the plan with a different execution.
     expect(mockDispatch).toHaveBeenCalled();
+    expect(mockExecuteTask).not.toHaveBeenCalled();
   });
 
   it('handles empty steps list', async () => {
@@ -173,6 +177,82 @@ describe('useOrchestrationExecution', () => {
     });
     expect(mockExecuteTask).not.toHaveBeenCalled();
     expect(result.current.streamingTimeoutRef.current).toBeNull();
+  });
+
+
+  it('halts on a generic post-dispatch error without replaying completed steps or alternate execution', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [
+        { id: 'first', goblin: 'docs', task: 'first' },
+        { id: 'second', goblin: 'docs', task: 'second' },
+        { id: 'third', goblin: 'docs', task: 'third' },
+      ],
+    });
+    mockExecuteTaskStreaming
+      .mockImplementationOnce(async (_goblin, _task, _onChunk, onComplete) => {
+        onComplete({ result: 'first confirmed', done: true });
+      })
+      .mockImplementationOnce(async (_goblin, _task, onChunk) => {
+        onChunk({ content: 'partial', done: false });
+        throw new Error('generic HTTP 500 or storage failure');
+      });
+    const { result } = renderHook(() =>
+      useOrchestrationExecution({ dispatch: mockDispatch, runtimeClient: mockRuntimeClient as never }),
+    );
+    await act(async () => { await result.current.executeOrchestration('whole plan', 'code'); });
+    expect(mockExecuteTaskStreaming).toHaveBeenCalledTimes(2);
+    expect(mockExecuteTask).not.toHaveBeenCalled();
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS', payload: { stepId: 'first', status: 'completed' },
+    });
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS', payload: { stepId: 'second', status: 'failed' },
+    });
+    const stale = mockExecuteTaskStreaming.mock.calls[1];
+    const signal = stale[7] as AbortSignal;
+    expect(signal.aborted).toBe(true);
+    const handlers = vi.mocked(createStreamingHandlers).mock.results[1].value;
+    stale[2]({ content: 'late partial', done: false });
+    stale[3]({ result: 'late completion', done: true });
+    expect(handlers.onChunk).toHaveBeenCalledTimes(1);
+    expect(handlers.onComplete).not.toHaveBeenCalled();
+  });
+
+  it('does not mark a resolved transport as complete without its terminal callback', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [{ id: 'incomplete', goblin: 'docs', task: 'test' }],
+    });
+    mockExecuteTaskStreaming.mockImplementationOnce(async (_goblin, _task, onChunk) => {
+      onChunk({ content: 'partial', done: false });
+    });
+    const { result } = renderHook(() =>
+      useOrchestrationExecution({ dispatch: mockDispatch, runtimeClient: mockRuntimeClient as never }),
+    );
+    await act(async () => { await result.current.executeOrchestration('test', 'code'); });
+    expect(mockDispatch).not.toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS', payload: { stepId: 'incomplete', status: 'completed' },
+    });
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS', payload: { stepId: 'incomplete', status: 'failed' },
+    });
+    expect(mockExecuteTask).not.toHaveBeenCalled();
+  });
+
+  it('does not start execution when unmounted while parsing', async () => {
+    let resolvePlan!: (plan: unknown) => void;
+    mockParseOrchestration.mockReturnValueOnce(new Promise((resolve) => { resolvePlan = resolve; }));
+    mockExecuteTaskStreaming.mockResolvedValueOnce(undefined);
+    const { result, unmount } = renderHook(() =>
+      useOrchestrationExecution({ dispatch: mockDispatch, runtimeClient: mockRuntimeClient as never }),
+    );
+    const pending = result.current.executeOrchestration('test', 'code');
+    unmount();
+    await act(async () => {
+      resolvePlan({ steps: [{ id: 'abandoned', goblin: 'docs', task: 'test' }] });
+      await pending;
+    });
+    expect(mockExecuteTaskStreaming).not.toHaveBeenCalled();
+    expect(mockExecuteTask).not.toHaveBeenCalled();
   });
 
   it('aborts a stalled first response without replaying or accepting a late completion', async () => {
@@ -257,7 +337,11 @@ describe('useOrchestrationExecution', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
       expect(mockExecuteTask).not.toHaveBeenCalled();
       expect(signal.aborted).toBe(false);
-      await act(async () => { finish(); await execution; });
+      await act(async () => {
+        call[3]({ result: 'confirmed answer', done: true });
+        finish();
+        await execution;
+      });
       expect(mockDispatch).toHaveBeenCalledWith({
         type: 'SET_STEP_STATUS', payload: { stepId: 'active-step', status: 'completed' },
       });
@@ -275,8 +359,9 @@ describe('useOrchestrationExecution', () => {
       ],
     });
     mockExecuteTaskStreaming
-      .mockImplementationOnce(async (_goblin, _task, onChunk) => {
+      .mockImplementationOnce(async (_goblin, _task, onChunk, onComplete) => {
         onChunk({ content: 'first answer', done: false });
+        onComplete({ result: 'first answer', done: true });
       })
       .mockImplementationOnce(() => new Promise<void>(() => {}));
     const { result } = renderHook(() =>

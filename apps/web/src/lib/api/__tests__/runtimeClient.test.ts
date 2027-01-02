@@ -55,6 +55,9 @@ let runtimeClient: any;
 describe('runtimeClient', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockSendConversationMessage.mockReset();
+    mockChatCompletion.mockReset();
+    mockStreamRuntimeTask.mockReset();
     mockCreateConversation.mockResolvedValue({
       conversationId: 'conv-runtime',
       title: 'Runtime Task Execution',
@@ -64,25 +67,17 @@ describe('runtimeClient', () => {
     runtimeClient = (await import('../runtimeClient')).runtimeClient;
   });
 
-  it('falls back to chatCompletion when provider access is denied', async () => {
+
+  it.each(['provider-access-denied', 'no-configured-providers', 'Backend unreachable'])
+    ('does not silently switch provider after %s', async (marker) => {
     mockSendConversationMessage.mockRejectedValueOnce({
-      response: {
-        status: 200,
-        data: { error: 'provider-access-denied' },
-      },
+      response: { status: 200, data: { error: marker } },
     });
-    mockChatCompletion.mockResolvedValueOnce('runtime fallback reply');
-
-    const result = await runtimeClient.executeTask(
-      'docs',
-      'Summarize the latest notes',
-      false,
-      'code context',
-      'openai',
-      'gpt-4o-mini'
-    );
-
-    expect(mockCreateConversation).toHaveBeenCalledWith('Runtime Task Execution');
+    mockChatCompletion.mockResolvedValueOnce('unexpected alternate provider reply');
+    await expect(runtimeClient.executeTask(
+      'docs', 'Summarize the latest notes', false, 'code context', 'openai', 'gpt-4o-mini'
+    )).rejects.toThrow('Real runtime unavailable');
+    expect(mockSendConversationMessage).toHaveBeenCalledTimes(1);
     expect(mockSendConversationMessage).toHaveBeenCalledWith({
       conversationId: 'conv-runtime',
       message: expect.stringContaining('[goblin:docs]'),
@@ -90,11 +85,17 @@ describe('runtimeClient', () => {
       model: 'gpt-4o-mini',
       metadata: { source: 'runtime-client', goblin: 'docs' },
     });
-    expect(mockChatCompletion).toHaveBeenCalledWith(
-      [{ role: 'user', content: expect.stringContaining('[goblin:docs]') }],
-      'gpt-4o-mini'
-    );
-    expect(result).toBe('runtime fallback reply');
+    expect(mockChatCompletion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { content: 'simulated result', provider: 'mock' },
+    { content: '' },
+  ])('rejects unconfirmed nonstreaming success: %j', async (response) => {
+    mockSendConversationMessage.mockResolvedValueOnce(response);
+    await expect(runtimeClient.executeTask('docs', 'test')).rejects.toThrow('confirmed answer');
+    expect(mockSendConversationMessage).toHaveBeenCalledTimes(1);
+    expect(mockChatCompletion).not.toHaveBeenCalled();
   });
 
   it('passes the caller signal to the runtime transport', async () => {

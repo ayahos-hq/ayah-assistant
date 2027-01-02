@@ -54,13 +54,18 @@ const readResponseText = async (response: Response): Promise<string> => {
 };
 
 const parseStreamPayload = (line: string): Record<string, unknown> | null => {
-  if (!line.startsWith('data: ')) return null;
+  if (!line.startsWith('data:')) return null;
 
   try {
-    return JSON.parse(line.slice(6)) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(line.slice(5).trimStart());
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
   } catch {
-    return null;
+    // Report malformed data rather than silently allowing a later frame to
+    // certify an incomplete or corrupt response.
   }
+  throw new RuntimeStreamUnconfirmedError('Malformed runtime stream; outcome unconfirmed.');
 };
 
 const extractStreamError = (payload: Record<string, unknown>): string | null => {
@@ -116,18 +121,28 @@ const processRuntimeStreamLine = (
   if (!payload) return null;
 
   const error = extractStreamError(payload);
-  if (error) {
-    if (hasMockFallbackSignal(error)) {
-      throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
+  const code = typeof payload['code'] === 'string' ? payload['code'] : undefined;
+  const mockProvider =
+    typeof payload['provider'] === 'string' && payload['provider'].trim().toLowerCase() === 'mock';
+  if (mockProvider || hasMockFallbackSignal(error ?? undefined) || hasMockFallbackSignal(code)) {
+    throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
+  }
+  if (error || payload['type'] === 'warning') {
+    // A generic server error may follow accepted work or generated text.
+    // A storage warning likewise does not attest a durable completion.
+    throw new RuntimeStreamUnconfirmedError('Runtime reported a failure; outcome unconfirmed.');
+  }
+
+  if (payload['done'] === true) {
+    const result = payload['result'];
+    if (result === undefined || result === null || (typeof result === 'string' && !result.trim())) {
+      throw new RuntimeStreamUnconfirmedError('Runtime completion did not contain a confirmed result.');
     }
-    throw new Error(error);
+    emitStreamChunk(payload, onChunk);
+    return buildTaskResponse(payload);
   }
 
   emitStreamChunk(payload, onChunk);
-
-  if (payload['done'] === true) {
-    return buildTaskResponse(payload);
-  }
 
   return null;
 };
@@ -218,7 +233,9 @@ const readRuntimeStream = async (
     // A terminal event or failure ends reader ownership even if the network
     // peer stays open. Cleanup must not replace the verified outcome.
     signal?.removeEventListener('abort', onAbort);
-    await cancelReader();
+    // Reader cancellation sends the streaming disconnect immediately. Do not
+    // let an unresponsive underlying cancel() promise wedge the caller.
+    void cancelReader();
     reader.releaseLock();
   }
 };
@@ -242,7 +259,7 @@ export const streamRuntimeTask = async (
   });
 
   if (request.signal?.aborted) {
-    await response.body?.cancel().catch(() => undefined);
+    void response.body?.cancel().catch(() => undefined);
     ensureNotCancelled(request.signal);
   }
 
@@ -256,8 +273,10 @@ export const streamRuntimeTask = async (
       throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
     }
 
-    throw new Error(
-      `Streaming request failed with HTTP ${response.status}${errorText ? `: ${errorText}` : ''}`
+    // A non-success response is not proof that the first dispatch had no
+    // effects; never let this become a safe-to-repeat error.
+    throw new RuntimeStreamUnconfirmedError(
+      `Streaming request failed with HTTP ${response.status}; outcome unconfirmed.`,
     );
   }
 

@@ -33,6 +33,7 @@ export function useOrchestrationExecution({
   const streamingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeStreamRef = useRef<AbortController | null>(null);
   const executionInProgressRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const clearStreamingTimeout = useCallback(() => {
     if (streamingTimeoutRef.current) {
@@ -41,49 +42,20 @@ export function useOrchestrationExecution({
     }
   }, []);
 
-  useEffect(() => () => {
-    clearStreamingTimeout();
-    activeStreamRef.current?.abort(
-      new RuntimeStreamUnconfirmedError('Runtime stream cancelled before completion.'),
-    );
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearStreamingTimeout();
+      activeStreamRef.current?.abort(
+        new RuntimeStreamUnconfirmedError('Runtime stream cancelled before completion.'),
+      );
+    };
   }, [clearStreamingTimeout]);
-
-  const fallbackToNonStreaming = useCallback(
-    async (orchestration: string, codeInput: string) => {
-      try {
-        dispatch({
-          type: 'SET_STREAMING_TEXT',
-          payload: (s: string) => s + '\n--- FALLING BACK TO NON-STREAMING MODE ---\n',
-        });
-
-        const result = await runtimeClient.executeTask(
-          'docs-writer',
-          orchestration,
-          false,
-          codeInput,
-          provider || undefined,
-          model || undefined
-        );
-
-        dispatch({
-          type: 'SET_STREAMING_TEXT',
-          payload: (s: string) => s + `Fallback result: ${result}\n`,
-        });
-      } catch (fallbackError: unknown) {
-        dispatch({
-          type: 'SET_STREAMING_TEXT',
-          payload: (s: string) =>
-            s +
-            `Fallback also failed: ${fallbackError instanceof Error ? fallbackError.message : String(fallbackError)}\n`,
-        });
-      }
-    },
-    [dispatch, runtimeClient, provider, model]
-  );
 
   const executeOrchestration = useCallback(
     async (orchestration: string, codeInput: string) => {
-      if (executionInProgressRef.current) return;
+      if (executionInProgressRef.current || !mountedRef.current) return;
       executionInProgressRef.current = true;
       debugLog('🚀 [DEBUG] Starting execution:', {
         orchestration,
@@ -100,6 +72,7 @@ export function useOrchestrationExecution({
       try {
         debugLog('🔄 [DEBUG] Parsing orchestration...');
         const parsed = await runtimeClient.parseOrchestration(orchestration, goblin);
+        if (!mountedRef.current) return;
         debugLog('✅ [DEBUG] Orchestration parsed:', {
           steps: parsed.steps?.length || 0,
           totalBatches: parsed.total_batches,
@@ -119,6 +92,7 @@ export function useOrchestrationExecution({
         }
 
         for (const step of parsed.steps) {
+          if (!mountedRef.current) break;
           debugLog('🎬 [DEBUG] Executing step:', {
             id: step.id,
             goblin: step.goblin,
@@ -148,6 +122,7 @@ export function useOrchestrationExecution({
           }, RESPONSE_START_TIMEOUT_MS);
 
           try {
+            let confirmed = false;
             debugLog('Starting streaming execution for step:', step.id);
             const handlers = createStreamingHandlers(step.id, dispatch);
             await Promise.race([
@@ -155,15 +130,16 @@ export function useOrchestrationExecution({
                 step.goblin,
                 step.task,
                 (chunk) => {
-                  if (!controller.signal.aborted) {
+                  if (!controller.signal.aborted && !confirmed) {
                     clearStreamingTimeout();
                     handlers.onChunk(chunk);
                   }
                 },
                 (final) => {
-                  if (!controller.signal.aborted) {
+                  if (!controller.signal.aborted && !confirmed) {
                     clearStreamingTimeout();
                     handlers.onComplete(final);
+                    confirmed = true;
                   }
                 },
                 codeInput,
@@ -176,12 +152,18 @@ export function useOrchestrationExecution({
             if (controller.signal.aborted) {
               throw controller.signal.reason ?? deadlineError;
             }
+            if (!confirmed) {
+              throw new RuntimeStreamUnconfirmedError('Runtime ended without a confirmed completion.');
+            }
 
             dispatch({
               type: 'SET_STEP_STATUS',
               payload: { stepId: step.id, status: 'completed' },
             });
           } catch (stepError: unknown) {
+            // Invalidate late callbacks even if a failed runtime transport
+            // continued running despite rejecting its caller's promise.
+            controller.abort(new RuntimeStreamUnconfirmedError('Runtime step failed; outcome unconfirmed.'));
             clearStreamingTimeout();
             debugError(`Step ${step.id} failed:`, stepError);
             dispatch({
@@ -189,29 +171,13 @@ export function useOrchestrationExecution({
               payload: (s: string) => s + formatStepError(step.id, stepError),
             });
 
-            // Don't treat provider denial, runtime unavailability, or an
-            // unknown terminal outcome as permission to resend the task.
-            if (stepError instanceof RuntimeStreamUnconfirmedError) {
-              dispatch({
-                type: 'SET_STEP_STATUS',
-                payload: { stepId: step.id, status: 'failed' },
-              });
-              break;
-            }
-
-            // If streaming fails, try fallback for this step
-            const fallbackTriggered = false; // Get from state if needed
-            if (!fallbackTriggered) {
-              dispatch({ type: 'SET_FALLBACK_TRIGGERED', payload: true });
-              dispatch({ type: 'SET_IS_STREAMING', payload: false });
-              await fallbackToNonStreaming(orchestration, codeInput);
-              break;
-            }
-
+            // The request may already have been accepted or completed.
+            // Never replay it or run the whole plan through another provider.
             dispatch({
               type: 'SET_STEP_STATUS',
               payload: { stepId: step.id, status: 'failed' },
             });
+            break;
           } finally {
             clearStreamingTimeout();
             controller.signal.removeEventListener('abort', onAbort);
@@ -226,13 +192,8 @@ export function useOrchestrationExecution({
             s + `Error: ${err instanceof Error ? err.message : String(err)}\n`,
         });
 
-        // If parsing fails, try non-streaming fallback
-        const fallbackTriggered = false; // Get from state if needed
-        if (!fallbackTriggered) {
-          dispatch({ type: 'SET_FALLBACK_TRIGGERED', payload: true });
-          dispatch({ type: 'SET_IS_STREAMING', payload: false });
-          await fallbackToNonStreaming(orchestration, codeInput);
-        }
+        // A failed plan cannot authorize replacing it with another task.
+        // A fresh user invocation remains the only retry path.
       } finally {
         executionInProgressRef.current = false;
         dispatch({ type: 'SET_RUNNING', payload: false });
@@ -240,7 +201,7 @@ export function useOrchestrationExecution({
         clearStreamingTimeout();
       }
     },
-    [dispatch, runtimeClient, provider, model, clearStreamingTimeout, fallbackToNonStreaming]
+    [dispatch, runtimeClient, provider, model, clearStreamingTimeout]
   );
 
   return {
