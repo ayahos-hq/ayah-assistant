@@ -20,6 +20,7 @@ vi.mock('../../utils/debug', () => ({
 }));
 
 import { useOrchestrationExecution } from '../useOrchestrationExecution';
+import { RuntimeStreamUnconfirmedError } from '@/lib/api/fallback';
 
 const mockDispatch = vi.fn();
 const mockRuntimeClient = {
@@ -143,5 +144,33 @@ describe('useOrchestrationExecution', () => {
     });
 
     expect(mockExecuteTaskStreaming).toHaveBeenCalled();
+  });
+
+  it('marks an unconfirmed real-runtime step failed without automatically replaying it', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [{ id: 'step-1', goblin: 'docs', task: 'test', description: 'step' }],
+    });
+    mockExecuteTaskStreaming.mockRejectedValueOnce(
+      new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.'),
+    );
+    const { result } = renderHook(() =>
+      useOrchestrationExecution({
+        dispatch: mockDispatch,
+        runtimeClient: mockRuntimeClient as never,
+      })
+    );
+    await act(async () => {
+      await result.current.executeOrchestration('test', 'code');
+    });
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS',
+      payload: { stepId: 'step-1', status: 'failed' },
+    });
+    expect(mockDispatch).not.toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS',
+      payload: { stepId: 'step-1', status: 'completed' },
+    });
+    expect(mockExecuteTask).not.toHaveBeenCalled();
+    expect(result.current.streamingTimeoutRef.current).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { getAuthTokenForRequest } from '@/utils/auth-session';
-import { hasMockFallbackSignal } from '@/lib/api/fallback';
+import { hasMockFallbackSignal, RuntimeStreamUnconfirmedError } from '@/lib/api/fallback';
 import type { StreamChunk, TaskResponse } from '@/types/api';
 
 type RuntimeStreamCallbacks = {
@@ -41,16 +41,6 @@ const createStreamBody = ({
     model,
     metadata: { source: 'runtime-client', goblin },
   });
-
-const buildMockStreamResponse = (prompt: string): TaskResponse => ({
-  result: {
-    message:
-      prompt.trim().length > 0 ? `Mock response to: ${prompt.slice(0, 120)}` : 'Mock response.',
-  },
-  provider: 'mock',
-  model: 'mock-gpt',
-  done: true,
-});
 
 const INTERNAL_CHAT_STREAM_PATH = '/api/chat/stream';
 
@@ -126,6 +116,9 @@ const processRuntimeStreamLine = (
 
   const error = extractStreamError(payload);
   if (error) {
+    if (hasMockFallbackSignal(error)) {
+      throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
+    }
     throw new Error(error);
   }
 
@@ -167,7 +160,9 @@ const consumeRuntimeStream = async (
   let buffer = '';
 
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch(() => {
+      throw new RuntimeStreamUnconfirmedError('Stream interrupted before completion.');
+    });
     if (done) return null;
 
     buffer += decoder.decode(value, { stream: true });
@@ -176,7 +171,6 @@ const consumeRuntimeStream = async (
 
     if (processed.finalResponse) {
       callbacks.onComplete?.(processed.finalResponse);
-      await reader.cancel();
       return processed.finalResponse;
     }
   }
@@ -187,15 +181,21 @@ const readRuntimeStream = async (
   { onChunk, onComplete }: RuntimeStreamCallbacks
 ): Promise<void> => {
   if (!response.body) {
-    throw new Error('Streaming response body is empty');
+    throw new RuntimeStreamUnconfirmedError('Streaming response body is empty');
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const finalResponse = await consumeRuntimeStream(reader, decoder, { onChunk, onComplete });
-
-  if (!finalResponse) {
-    onComplete?.({ result: { message: 'Stream closed without completion event.' } });
+  try {
+    const finalResponse = await consumeRuntimeStream(reader, decoder, { onChunk, onComplete });
+    if (!finalResponse) {
+      throw new RuntimeStreamUnconfirmedError('Stream closed without completion event.');
+    }
+  } finally {
+    // A terminal event or failure ends reader ownership even if the network
+    // peer stays open. Cleanup must not replace the verified outcome.
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 };
 
@@ -210,25 +210,17 @@ export const streamRuntimeTask = async (
     headers: createStreamHeaders(token),
     body: createStreamBody(request),
     credentials: 'include',
+  }).catch(() => {
+    throw new RuntimeStreamUnconfirmedError('Runtime stream transport failed; outcome unavailable.');
   });
 
   if (!response.ok) {
     const errorText = await readResponseText(response);
 
     if (hasMockFallbackSignal(errorText)) {
-      const mockResponse = buildMockStreamResponse(request.prompt);
-      callbacks.onChunk({
-        content:
-          typeof mockResponse.result === 'object' && mockResponse.result !== null
-            ? String(
-                (mockResponse.result as Record<string, unknown>)['message'] ?? 'Mock response.'
-              )
-            : 'Mock response.',
-        done: true,
-        result: mockResponse.result,
-      });
-      callbacks.onComplete?.(mockResponse);
-      return;
+      // The real runtime treats unavailable or unauthorized providers as a
+      // failed attempt, not a successful simulated answer.
+      throw new RuntimeStreamUnconfirmedError('Real runtime unavailable. No confirmed answer.');
     }
 
     throw new Error(

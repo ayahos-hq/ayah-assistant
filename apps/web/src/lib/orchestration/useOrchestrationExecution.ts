@@ -6,6 +6,7 @@ import { useRef, useCallback } from 'react';
 import type { OrchestrationAction } from '@/lib/orchestration/orchestrationState';
 import type { RuntimeClient } from '@/types/api';
 import { createStreamingHandlers, formatStepError } from './streamingUtils';
+import { RuntimeStreamUnconfirmedError } from '@/lib/api/fallback';
 import { debugError, debugLog, debugWarn } from '@/lib/utils/debug';
 
 export interface UseOrchestrationExecutionOptions {
@@ -151,6 +152,16 @@ export function useOrchestrationExecution({
               type: 'SET_STREAMING_TEXT',
               payload: (s: string) => s + formatStepError(step.id, stepError),
             });
+
+            // Don't treat provider denial, runtime unavailability, or an
+            // unknown terminal outcome as permission to resend the task.
+            if (stepError instanceof RuntimeStreamUnconfirmedError) {
+              dispatch({
+                type: 'SET_STEP_STATUS',
+                payload: { stepId: step.id, status: 'failed' },
+              });
+              break;
+            }
 
             // If streaming fails, try fallback for this step
             const fallbackTriggered = false; // Get from state if needed
