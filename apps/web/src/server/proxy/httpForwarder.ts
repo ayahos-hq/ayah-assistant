@@ -28,7 +28,11 @@ async function fetchWithTimeout(
   try {
     return await fetch(url, {
       ...options,
-      signal: controller.signal,
+      // Retain the caller's disconnect signal after the response headers
+      // arrive; the 10s timeout below limits only connect/response start.
+      signal: options.signal
+        ? AbortSignal.any([options.signal, controller.signal])
+        : controller.signal,
     });
   } finally {
     clearTimeout(timeout);
@@ -64,6 +68,7 @@ async function buildRequestInit(req: Request): Promise<RequestInit> {
   const requestInit: RequestInit = {
     method: req.method,
     headers: buildHeaders(req),
+    signal: req.signal,
   };
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -81,6 +86,26 @@ function buildBackendUrl(req: Request, backendBasePath: string, suffixPath = '')
   const query = url.searchParams.toString();
   const suffix = suffixPath.trim() ? `/${suffixPath.replace(/^\/+/, '')}` : '';
   return `${BACKEND_URL}${backendBasePath}${suffix}${query ? `?${query}` : ''}`;
+}
+
+function buildStreamingResponse(
+  response: Response,
+  headers: Headers,
+  contentType: string
+): Response {
+  if (!response.body) {
+    return NextResponse.json({ detail: 'Backend returned no streaming body' }, { status: 502 });
+  }
+  // Hand ownership of the network body to Next's response. Do not buffer
+  // until EOF, recode the bytes, or time-limit a healthy open SSE response.
+  // Cancellation of the returned stream propagates to the fetch body.
+  headers.set('Content-Type', contentType);
+  headers.set('Cache-Control', 'no-store, no-transform');
+  headers.set('X-Accel-Buffering', 'no');
+  return new NextResponse(response.body, {
+    status: response.status,
+    headers,
+  });
 }
 
 export async function forwardRequest(
@@ -108,6 +133,10 @@ export async function forwardRequest(
         status: response.status,
         headers: nextHeaders,
       });
+    }
+
+    if (contentType.split(';', 1)[0]?.trim().toLowerCase() === 'text/event-stream') {
+      return buildStreamingResponse(response, nextHeaders, contentType);
     }
 
     const payload = await response.text();
