@@ -1,5 +1,5 @@
 import { streamRuntimeTask } from '@/api/runtime-stream';
-import { hasMockFallbackSignal } from './fallback';
+import { hasMockFallbackSignal, RuntimeStreamUnconfirmedError } from './fallback';
 import type {
   CostSummary,
   GoblinStats,
@@ -99,9 +99,17 @@ const runtimeClientImpl: RuntimeClient = {
     onComplete?: (response: TaskResponse) => void,
     code?: string,
     provider?: string,
-    model?: string
+    model?: string,
+    signal?: AbortSignal
   ): Promise<void> {
+    const ensureNotCancelled = () => {
+      if (signal?.aborted) {
+        throw new RuntimeStreamUnconfirmedError('Runtime stream cancelled before completion.');
+      }
+    };
+    ensureNotCancelled();
     const conversationId = await ensureRuntimeConversation();
+    ensureNotCancelled();
     const prompt = buildRuntimePrompt(goblin, task, code);
     await streamRuntimeTask(
       {
@@ -110,6 +118,7 @@ const runtimeClientImpl: RuntimeClient = {
         provider,
         model,
         goblin,
+        ...(signal ? { signal } : {}),
       },
       {
         onChunk,

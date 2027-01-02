@@ -60,6 +60,43 @@ describe('streamRuntimeTask', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  it('passes the caller abort signal to the network request and emits no success', async () => {
+    const controller = new AbortController();
+    const onChunk = vi.fn();
+    const onComplete = vi.fn();
+    vi.mocked(globalThis.fetch).mockImplementation((_url, init) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      }),
+    );
+    const pending = streamRuntimeTask({ ...task, signal: controller.signal }, { onChunk, onComplete });
+    const rejected = expect(pending).rejects.toThrow('outcome unavailable');
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(globalThis.fetch).mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+    controller.abort();
+    await rejected;
+    expect(onChunk).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('cancels an open response body on caller abort, even if fetch has already resolved', async () => {
+    const controller = new AbortController();
+    const onChunk = vi.fn();
+    const onComplete = vi.fn();
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    vi.mocked(globalThis.fetch).mockResolvedValue(new Response(body));
+    const pending = streamRuntimeTask({ ...task, signal: controller.signal }, { onChunk, onComplete });
+    const rejected = expect(pending).rejects.toThrow('cancelled before completion');
+    await vi.waitFor(() => expect(body.locked).toBe(true));
+    controller.abort();
+    await rejected;
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(body.locked).toBe(false);
+    expect(onChunk).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
   it('completes a real terminal response once and releases the stream', async () => {
     const onChunk = vi.fn();
     const onComplete = vi.fn();

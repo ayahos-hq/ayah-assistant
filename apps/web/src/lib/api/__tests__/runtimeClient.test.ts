@@ -97,6 +97,33 @@ describe('runtimeClient', () => {
     expect(result).toBe('runtime fallback reply');
   });
 
+  it('passes the caller signal to the runtime transport', async () => {
+    const controller = new AbortController();
+    await runtimeClient.executeTaskStreaming(
+      'docs', 'Stream this', vi.fn(), undefined, undefined, undefined, undefined, controller.signal,
+    );
+    expect(mockStreamRuntimeTask).toHaveBeenCalledWith(
+      expect.objectContaining({ signal: controller.signal }),
+      expect.anything(),
+    );
+  });
+
+  it('does not begin a stream when cancellation arrives during conversation creation', async () => {
+    const controller = new AbortController();
+    let resolveConversation!: (value: { conversationId: string }) => void;
+    mockCreateConversation.mockReturnValueOnce(new Promise((resolve) => { resolveConversation = resolve; }));
+    const pending = runtimeClient.executeTaskStreaming(
+      'docs', 'Stream this', vi.fn(), undefined, undefined, undefined, undefined, controller.signal,
+    );
+    const rejected = expect(pending).rejects.toThrow('cancelled before completion');
+    expect(mockCreateConversation).toHaveBeenCalledTimes(1);
+    controller.abort();
+    resolveConversation({ conversationId: 'fixture-only' });
+    await rejected;
+    expect(mockStreamRuntimeTask).not.toHaveBeenCalled();
+    expect(mockChatCompletion).not.toHaveBeenCalled();
+  });
+
   it('delegates the remaining runtime methods to the shared client helpers', async () => {
     mockSendConversationMessage.mockResolvedValueOnce({ content: 'runtime reply' });
     mockApiClient.getGoblins.mockResolvedValue([{ id: 'g1' }]);

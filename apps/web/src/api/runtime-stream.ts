@@ -13,6 +13,7 @@ type RuntimeStreamRequest = {
   provider?: string | undefined;
   model?: string | undefined;
   goblin: string;
+  signal?: AbortSignal;
 };
 
 const createStreamHeaders = (token: string | null): Record<string, string> => {
@@ -152,10 +153,17 @@ const processRuntimeStreamBuffer = (
   };
 };
 
+const ensureNotCancelled = (signal?: AbortSignal): void => {
+  if (signal?.aborted) {
+    throw new RuntimeStreamUnconfirmedError('Runtime stream cancelled before completion.');
+  }
+};
+
 const consumeRuntimeStream = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
   decoder: TextDecoder,
-  callbacks: RuntimeStreamCallbacks
+  callbacks: RuntimeStreamCallbacks,
+  signal?: AbortSignal
 ): Promise<TaskResponse | null> => {
   let buffer = '';
 
@@ -163,13 +171,18 @@ const consumeRuntimeStream = async (
     const { done, value } = await reader.read().catch(() => {
       throw new RuntimeStreamUnconfirmedError('Stream interrupted before completion.');
     });
+    ensureNotCancelled(signal);
     if (done) return null;
 
     buffer += decoder.decode(value, { stream: true });
-    const processed = processRuntimeStreamBuffer(buffer, callbacks.onChunk);
+    const processed = processRuntimeStreamBuffer(buffer, (chunk) => {
+      ensureNotCancelled(signal);
+      callbacks.onChunk(chunk);
+    });
     buffer = processed.buffer;
 
     if (processed.finalResponse) {
+      ensureNotCancelled(signal);
       callbacks.onComplete?.(processed.finalResponse);
       return processed.finalResponse;
     }
@@ -178,7 +191,8 @@ const consumeRuntimeStream = async (
 
 const readRuntimeStream = async (
   response: Response,
-  { onChunk, onComplete }: RuntimeStreamCallbacks
+  { onChunk, onComplete }: RuntimeStreamCallbacks,
+  signal?: AbortSignal
 ): Promise<void> => {
   if (!response.body) {
     throw new RuntimeStreamUnconfirmedError('Streaming response body is empty');
@@ -186,15 +200,25 @@ const readRuntimeStream = async (
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  let cancellation: Promise<void> | undefined;
+  const cancelReader = () => {
+    cancellation ??= reader.cancel().catch(() => undefined);
+    return cancellation;
+  };
+  const onAbort = () => { void cancelReader(); };
+
   try {
-    const finalResponse = await consumeRuntimeStream(reader, decoder, { onChunk, onComplete });
+    signal?.addEventListener('abort', onAbort, { once: true });
+    ensureNotCancelled(signal);
+    const finalResponse = await consumeRuntimeStream(reader, decoder, { onChunk, onComplete }, signal);
     if (!finalResponse) {
       throw new RuntimeStreamUnconfirmedError('Stream closed without completion event.');
     }
   } finally {
     // A terminal event or failure ends reader ownership even if the network
     // peer stays open. Cleanup must not replace the verified outcome.
-    await reader.cancel().catch(() => undefined);
+    signal?.removeEventListener('abort', onAbort);
+    await cancelReader();
     reader.releaseLock();
   }
 };
@@ -203,19 +227,28 @@ export const streamRuntimeTask = async (
   request: RuntimeStreamRequest,
   callbacks: RuntimeStreamCallbacks
 ): Promise<void> => {
+  ensureNotCancelled(request.signal);
   const token = await getAuthTokenForRequest();
+  ensureNotCancelled(request.signal);
 
   const response = await fetch(INTERNAL_CHAT_STREAM_PATH, {
     method: 'POST',
     headers: createStreamHeaders(token),
     body: createStreamBody(request),
     credentials: 'include',
+    ...(request.signal ? { signal: request.signal } : {}),
   }).catch(() => {
     throw new RuntimeStreamUnconfirmedError('Runtime stream transport failed; outcome unavailable.');
   });
 
+  if (request.signal?.aborted) {
+    await response.body?.cancel().catch(() => undefined);
+    ensureNotCancelled(request.signal);
+  }
+
   if (!response.ok) {
     const errorText = await readResponseText(response);
+    ensureNotCancelled(request.signal);
 
     if (hasMockFallbackSignal(errorText)) {
       // The real runtime treats unavailable or unauthorized providers as a
@@ -228,5 +261,5 @@ export const streamRuntimeTask = async (
     );
   }
 
-  await readRuntimeStream(response, callbacks);
+  await readRuntimeStream(response, callbacks, request.signal);
 };

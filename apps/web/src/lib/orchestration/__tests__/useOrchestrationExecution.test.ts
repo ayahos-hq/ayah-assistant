@@ -20,6 +20,7 @@ vi.mock('../../utils/debug', () => ({
 }));
 
 import { useOrchestrationExecution } from '../useOrchestrationExecution';
+import { createStreamingHandlers } from '../streamingUtils';
 import { RuntimeStreamUnconfirmedError } from '@/lib/api/fallback';
 
 const mockDispatch = vi.fn();
@@ -172,5 +173,154 @@ describe('useOrchestrationExecution', () => {
     });
     expect(mockExecuteTask).not.toHaveBeenCalled();
     expect(result.current.streamingTimeoutRef.current).toBeNull();
+  });
+
+  it('aborts a stalled first response without replaying or accepting a late completion', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [{ id: 'slow-step', goblin: 'docs', task: 'test' }],
+    });
+    mockExecuteTask.mockResolvedValue('unexpected fallback');
+    let settleLate!: () => void;
+    mockExecuteTaskStreaming.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { settleLate = resolve; }),
+    );
+    const { result } = renderHook(() =>
+      useOrchestrationExecution({
+        dispatch: mockDispatch,
+        runtimeClient: mockRuntimeClient as never,
+      }),
+    );
+    let execution!: Promise<void>;
+    try {
+      await act(async () => {
+        execution = result.current.executeOrchestration('test', 'code');
+        await Promise.resolve();
+      });
+      expect(mockExecuteTaskStreaming).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(mockExecuteTask).not.toHaveBeenCalled();
+      const signal = mockExecuteTaskStreaming.mock.calls[0][7] as AbortSignal;
+      expect(signal.aborted).toBe(true);
+      await act(async () => { await execution; });
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'SET_STEP_STATUS', payload: { stepId: 'slow-step', status: 'failed' },
+      });
+      const staleCall = mockExecuteTaskStreaming.mock.calls[0];
+      const handlers = vi.mocked(createStreamingHandlers).mock.results[0].value;
+      await act(async () => {
+        staleCall[2]({ content: 'late data', done: false });
+        staleCall[3]({ result: 'late result', done: true });
+        settleLate();
+      });
+      expect(handlers.onChunk).not.toHaveBeenCalled();
+      expect(handlers.onComplete).not.toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalledWith({
+        type: 'SET_STEP_STATUS', payload: { stepId: 'slow-step', status: 'completed' },
+      });
+      expect(result.current.streamingTimeoutRef.current).toBeNull();
+
+      // An explicit new invocation is still possible; it owns a fresh signal.
+      mockExecuteTaskStreaming.mockResolvedValueOnce(undefined);
+      await act(async () => { await result.current.executeOrchestration('test', 'code'); });
+      expect(mockExecuteTaskStreaming).toHaveBeenCalledTimes(2);
+      expect(mockExecuteTaskStreaming.mock.calls[1][7]).not.toBe(signal);
+      expect(mockExecuteTask).not.toHaveBeenCalled();
+    } finally {
+      settleLate?.();
+      if (execution) await act(async () => { await execution; });
+    }
+  });
+
+  it('does not time out a stream that has already made progress', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [{ id: 'active-step', goblin: 'docs', task: 'test' }],
+    });
+    let finish!: () => void;
+    mockExecuteTaskStreaming.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { finish = resolve; }),
+    );
+    const { result } = renderHook(() =>
+      useOrchestrationExecution({
+        dispatch: mockDispatch,
+        runtimeClient: mockRuntimeClient as never,
+      }),
+    );
+    let execution!: Promise<void>;
+    try {
+      await act(async () => {
+        execution = result.current.executeOrchestration('test', 'code');
+        await Promise.resolve();
+      });
+      const call = mockExecuteTaskStreaming.mock.calls[0];
+      const signal = call[7] as AbortSignal;
+      await act(async () => { call[2]({ content: 'first', done: false }); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+      expect(mockExecuteTask).not.toHaveBeenCalled();
+      expect(signal.aborted).toBe(false);
+      await act(async () => { finish(); await execution; });
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'SET_STEP_STATUS', payload: { stepId: 'active-step', status: 'completed' },
+      });
+    } finally {
+      finish?.();
+      if (execution) await act(async () => { await execution; });
+    }
+  });
+
+  it('starts a separate first-response watchdog for the next step', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [
+        { id: 'step-1', goblin: 'docs', task: 'first' },
+        { id: 'step-2', goblin: 'docs', task: 'second' },
+      ],
+    });
+    mockExecuteTaskStreaming
+      .mockImplementationOnce(async (_goblin, _task, onChunk) => {
+        onChunk({ content: 'first answer', done: false });
+      })
+      .mockImplementationOnce(() => new Promise<void>(() => {}));
+    const { result } = renderHook(() =>
+      useOrchestrationExecution({ dispatch: mockDispatch, runtimeClient: mockRuntimeClient as never }),
+    );
+    let execution!: Promise<void>;
+    await act(async () => {
+      execution = result.current.executeOrchestration('test', 'code');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockExecuteTaskStreaming).toHaveBeenCalledTimes(2);
+    const second = mockExecuteTaskStreaming.mock.calls[1][7] as AbortSignal;
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); await execution; });
+    expect(second.aborted).toBe(true);
+    expect(mockExecuteTask).not.toHaveBeenCalled();
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS', payload: { stepId: 'step-1', status: 'completed' },
+    });
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_STEP_STATUS', payload: { stepId: 'step-2', status: 'failed' },
+    });
+  });
+
+  it('rejects duplicate run clicks and aborts the active stream on teardown', async () => {
+    mockParseOrchestration.mockResolvedValue({
+      steps: [{ id: 'active', goblin: 'docs', task: 'test' }],
+    });
+    mockExecuteTaskStreaming.mockImplementationOnce(() => new Promise<void>(() => {}));
+    const { result, unmount } = renderHook(() =>
+      useOrchestrationExecution({ dispatch: mockDispatch, runtimeClient: mockRuntimeClient as never }),
+    );
+    let execution!: Promise<void>;
+    await act(async () => {
+      execution = result.current.executeOrchestration('test', 'code');
+      await Promise.resolve();
+      await result.current.executeOrchestration('test', 'code');
+    });
+    expect(mockParseOrchestration).toHaveBeenCalledTimes(1);
+    expect(mockExecuteTaskStreaming).toHaveBeenCalledTimes(1);
+    const signal = mockExecuteTaskStreaming.mock.calls[0][7] as AbortSignal;
+    unmount();
+    await execution;
+    expect(signal.aborted).toBe(true);
+    expect(mockExecuteTask).not.toHaveBeenCalled();
   });
 });
