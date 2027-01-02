@@ -99,6 +99,12 @@ export async function forwardRequest(
       nextHeaders.set('X-Correlation-ID', correlationId);
     }
 
+    // Do not strip an upstream prohibition on storing the response.
+    const cacheControl = response.headers.get('cache-control');
+    if (cacheControl?.split(',').some((directive) => directive.trim().toLowerCase() === 'no-store')) {
+      nextHeaders.set('Cache-Control', 'no-store');
+    }
+
     const contentType = response.headers.get('content-type') || '';
     if (contentType.toLowerCase().includes('application/json')) {
       const payload = (await safeJson(response)) ?? {

@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 
 from api.auth.router import _runtime, router, routes_passkey
+from api.exception_handlers import register_exception_handlers
 
 from .conftest import _user_model
 
@@ -41,6 +42,7 @@ async def test_unverified_passkey_ceremonies_cannot_mutate_or_mint_session(
     monkeypatch.setattr(routes_passkey, "record_auth_event", MagicMock(), raising=False)
 
     app = FastAPI()
+    register_exception_handlers(app)
     app.include_router(router)
     app.include_router(router, prefix="/api/v1")
 
@@ -69,6 +71,7 @@ async def test_unverified_passkey_ceremonies_cannot_mutate_or_mint_session(
         response = await client.post(f"{prefix}/passkey/{operation}", json=payloads[operation])
 
     assert response.status_code == 503
+    assert response.headers["Cache-Control"] == "no-store"
     assert "Set-Cookie" not in response.headers
     assert "synthetic-only" not in response.text
     db_called.assert_not_called()
