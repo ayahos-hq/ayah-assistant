@@ -282,6 +282,22 @@ def require_ops_access(operation: str = "read"):
             # Authenticate request
             auth_result = await ops_security.authenticate_request(request, credentials)
 
+            # Optional authentication in non-production permits anonymous reads,
+            # never mutation or debug actions even when the environment allows them.
+            if operation != "read" and auth_result.get("authenticated") is not True:
+                await ops_security.log_audit_event(
+                    request,
+                    auth_result.get("user", "anonymous"),
+                    operation,
+                    "ops_endpoint",
+                    False,
+                    {"reason": "anonymous_nonread_denied"},
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Authenticated operator required for non-read operations",
+                )
+
             # Check rate limiting
             client_id = auth_result.get("user", "anonymous")
             if not await ops_security.check_rate_limit(client_id):
