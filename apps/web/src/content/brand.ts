@@ -2,7 +2,7 @@ export const BRAND_NAME = 'Ayah Assistant';
 
 export const BRAND_HEADLINE = 'The Resourceful AI Assistant';
 
-export const BRAND_TAGLINE = 'Finance. Code. Learning. Whatever you need — Goblin figures it out.';
+export const BRAND_TAGLINE = 'Finance. Code. Learning. Whatever you need — Ayah figures it out.';
 
 export const HOME_VALUE_PROPS = [
   {
@@ -25,7 +25,7 @@ export const HOME_VALUE_PROPS = [
   },
   {
     title: 'Smart Memory',
-    body: 'Goblin remembers your context, preferences, and ongoing work.',
+    body: 'Ayah remembers your context, preferences, and ongoing work.',
     icon: '🧠',
     mode: 'general',
   },

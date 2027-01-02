@@ -20,19 +20,19 @@ const LIVE_DEMO_PROMPTS = [
     prompt:
       'Pull the latest data for AAPL — price, P/E, recent earnings summary, and analyst consensus.',
     response:
-      'Goblin would fetch the latest market data, summarize the earnings trend, and highlight valuation risks before you even sign in.',
+      'Ayah would fetch the latest market data, summarize the earnings trend, and highlight valuation risks before you even sign in.',
   },
   {
     label: 'Run some code',
     prompt: 'Open the Python sandbox and show me how to fetch stock data with yfinance.',
     response:
-      'Goblin would prefill a runnable example, ready to send in the guest chat with no login required.',
+      'Ayah would prefill a runnable example, ready to send in the guest chat with no login required.',
   },
   {
     label: 'Research a topic',
     prompt: 'Give me a concise research brief on the current state of AI regulation in the US.',
     response:
-      'Goblin would turn the prompt into a focused research brief with sources, structure, and next-step follow-ups.',
+      'Ayah would turn the prompt into a focused research brief with sources, structure, and next-step follow-ups.',
   },
 ] as const;
 
@@ -103,7 +103,7 @@ const CustomerHome = ({ isAuthenticated }: { isAuthenticated: boolean }) => {
                     </div>
                     <div className="rounded-xl bg-surface border border-border p-3">
                       <div className="text-[11px] uppercase tracking-wide text-muted font-semibold mb-1">
-                        Goblin
+                        Ayah
                       </div>
                       <p className="text-sm text-text">{selectedPrompt.response}</p>
                     </div>
@@ -147,7 +147,7 @@ const CustomerHome = ({ isAuthenticated }: { isAuthenticated: boolean }) => {
           </div>
 
           <section className="mt-8">
-            <h2 className="text-lg font-semibold text-text mb-4">Ask Goblin Anything</h2>
+            <h2 className="text-lg font-semibold text-text mb-4">Ask Ayah Anything</h2>
             <div className="flex flex-wrap gap-3">
               {HOME_EXAMPLE_CARDS.map((item) => (
                 <button

@@ -26,7 +26,7 @@ const HelpView = ({ form, triage, startupFailure }: HelpViewProps) => (
   <div className="min-h-screen bg-bg">
     <Seo
       title="Help"
-      description="Support & documentation for the Goblin AI Gateway."
+      description="Support & documentation for Ayah Assistant."
       robots="index,follow"
     />
     <main className="max-w-5xl mx-auto p-6 space-y-6" id="main-content" tabIndex={-1}>

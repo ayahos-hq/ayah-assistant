@@ -1,7 +1,7 @@
 {
-  "name": "Goblin Assistant",
-  "short_name": "Goblin",
-  "description": "Goblin Assistant - AI Gateway & Orchestration Platform.",
+  "name": "Ayah Assistant",
+  "short_name": "Ayah",
+  "description": "Ayah Assistant - multi-provider AI assistant with observable routing.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

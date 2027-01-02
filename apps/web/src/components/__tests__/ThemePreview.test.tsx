@@ -23,7 +23,7 @@ describe('ThemePreview', () => {
 
   it('renders all three theme presets', () => {
     render(<ThemePreview />);
-    expect(screen.getAllByText('Goblin Default').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Ayah Default').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Nocturne Violet').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Ember Blaze').length).toBeGreaterThanOrEqual(1);
   });
@@ -65,7 +65,7 @@ describe('ThemePreview', () => {
     render(<ThemePreview />);
     const defaultBtn = screen
       .getAllByRole('button')
-      .find((b) => b.textContent === 'Goblin Default');
+      .find((b) => b.textContent === 'Ayah Default');
     expect(defaultBtn?.className).toContain('border-primary');
   });
 });

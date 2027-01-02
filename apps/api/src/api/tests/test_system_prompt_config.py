@@ -24,7 +24,7 @@ def test_default_system_prompt_encodes_goblinos_identity_and_standards(monkeypat
     prompt = config.get_prompt()
 
     assert prompt == SYSTEM_PROMPT
-    assert "GoblinOS Assistant" in prompt
+    assert "Ayah Assistant" in prompt
     assert "hybrid" in prompt
     assert "local/cloud, multi-provider AI orchestration platform" in prompt
     assert "privacy, control cost" in prompt

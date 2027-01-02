@@ -83,7 +83,7 @@ const ChatHeader = ({
       {/* Single row on mobile so the message list keeps the remaining height. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-3">
         <h1 className="shrink-0 my-0 text-base md:text-2xl font-semibold text-text">
-          <span className="md:hidden">Goblin</span>
+          <span className="md:hidden">Ayah</span>
           <span className="hidden md:inline">AI Orchestration Console</span>
         </h1>
 

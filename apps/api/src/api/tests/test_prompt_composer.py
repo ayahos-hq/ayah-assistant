@@ -30,7 +30,7 @@ def test_compose_default_includes_global_glossary():
     assert out != base
     assert "GoblinOS:" in out
     # Base prompt still present verbatim.
-    assert "GoblinOS Assistant" in out
+    assert "Ayah Assistant" in out
 
 
 def test_compose_order_base_then_glossary_then_mode_then_tone():
@@ -43,7 +43,7 @@ def test_compose_order_base_then_glossary_then_mode_then_tone():
         include_global_glossary=False,
     )
 
-    base_idx = out.find("GoblinOS Assistant")
+    base_idx = out.find("Ayah Assistant")
     glossary_idx = out.find("[GLOSSARY]")
     mode_idx = out.find("[DEBUG MODE]")
     tone_idx = out.find("[TONE: FORMAL]")
@@ -106,7 +106,7 @@ def test_compose_unknown_mode_skips_when_configured():
     # frontend never breaks the stream.
     out = compose_system_prompt(mode="DEFINITELY_NOT_A_REAL_MODE", unknown_mode="skip")
     # Base prompt still there, no mode addendum injected.
-    assert "GoblinOS Assistant" in out
+    assert "Ayah Assistant" in out
     assert "DEFINITELY_NOT_A_REAL_MODE" not in out
 
 
@@ -147,7 +147,7 @@ def test_compose_global_glossary_can_be_excluded():
     # No global terms.
     assert "GoblinOS:" not in out
     # But the base prompt is still there.
-    assert "GoblinOS Assistant" in out
+    assert "Ayah Assistant" in out
 
 
 def test_compose_returns_non_empty_string_always():

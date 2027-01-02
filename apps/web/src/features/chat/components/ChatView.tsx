@@ -137,7 +137,7 @@ const ChatView = ({ session, isAdmin, isGuest = false }: ChatViewProps) => {
                 href={{ pathname: '/login' }}
                 className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-primary text-text-inverse font-medium"
               >
-                Sign in to Goblin →
+                Sign in to Ayah →
               </Link>
 
               <Link

@@ -24,7 +24,7 @@ class ProductExperience:
 _PRODUCTS: Dict[str, ProductExperience] = {
     "research": ProductExperience(
         product_id="research",
-        display_name="Research Goblin",
+        display_name="Research Ayah",
         department_id=DepartmentId.RESEARCH,
         description="Turns open questions into sourced briefs, summaries, and deep dives.",
         surface_title="Research briefs",
@@ -37,7 +37,7 @@ _PRODUCTS: Dict[str, ProductExperience] = {
     ),
     "coding": ProductExperience(
         product_id="coding",
-        display_name="Coding Goblin",
+        display_name="Coding Ayah",
         department_id=DepartmentId.CODING,
         description="Ships code, fixes bugs, and tightens implementation details.",
         surface_title="Code delivery",
@@ -47,7 +47,7 @@ _PRODUCTS: Dict[str, ProductExperience] = {
     ),
     "finance": ProductExperience(
         product_id="finance",
-        display_name="Finance Goblin",
+        display_name="Finance Ayah",
         department_id=DepartmentId.REASONING,
         description="Handles valuation, analysis, and decision support for money questions.",
         surface_title="Finance analysis",
@@ -60,7 +60,7 @@ _PRODUCTS: Dict[str, ProductExperience] = {
     ),
     "strategy": ProductExperience(
         product_id="strategy",
-        display_name="Strategy Goblin",
+        display_name="Strategy Ayah",
         department_id=DepartmentId.REASONING,
         description="Turns messy goals into plans, tradeoffs, and priorities.",
         surface_title="Strategy notes",
@@ -73,7 +73,7 @@ _PRODUCTS: Dict[str, ProductExperience] = {
     ),
     "operations": ProductExperience(
         product_id="operations",
-        display_name="Operations Goblin",
+        display_name="Operations Ayah",
         department_id=DepartmentId.TOOL_USE,
         description="Builds repeatable workflows, structured actions, and execution plans.",
         surface_title="Operations flow",
@@ -86,7 +86,7 @@ _PRODUCTS: Dict[str, ProductExperience] = {
     ),
     "general": ProductExperience(
         product_id="general",
-        display_name="General Goblin",
+        display_name="General Ayah",
         department_id=DepartmentId.GENERAL,
         description="Handles broad requests that do not need a narrower product experience.",
         surface_title="General help",

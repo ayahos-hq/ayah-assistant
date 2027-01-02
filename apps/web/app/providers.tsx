@@ -96,7 +96,7 @@ export default function Providers({ children }: { children: ReactNode }) {
       boundaryName="app-shell"
       fallbackRender={({ error, errorId }) => (
         <RouteBoundaryFallback
-          title="Goblin Assistant could not finish loading"
+          title="Ayah Assistant could not finish loading"
           description="A render failure interrupted the application shell before this page became usable."
           actions={[
             { type: 'link', label: 'Go Home', href: '/', variant: 'primary' },

@@ -9,7 +9,7 @@ describe('ChatPreviewPanel', () => {
 
     expect(
       screen.getByText(
-        "Hey Goblin, can you summarize last quarter's revenue and flag anything surprising?"
+        "Hey Ayah, can you summarize last quarter's revenue and flag anything surprising?"
       )
     ).toBeInTheDocument();
     expect(
@@ -27,7 +27,7 @@ describe('ChatPreviewPanel', () => {
     expect(signInLinks).toHaveLength(2);
     expect(signInLinks[0]).toHaveAttribute('href');
     expect(signInLinks[0].getAttribute('href')).toContain('/login?from=%2Fchat%3Fprompt%3D');
-    expect(screen.getByRole('link', { name: 'Sign in to Goblin →' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Sign in to Ayah →' })).toHaveAttribute(
       'href',
       '/login'
     );

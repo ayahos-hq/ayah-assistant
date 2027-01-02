@@ -17,17 +17,17 @@ class TestProductCatalog:
     def test_featured_products_expose_public_names(self):
         names = [product.display_name for product in list_featured_products()]
         assert names == [
-            "Research Goblin",
-            "Coding Goblin",
-            "Finance Goblin",
-            "Strategy Goblin",
-            "Operations Goblin",
+            "Research Ayah",
+            "Coding Ayah",
+            "Finance Ayah",
+            "Strategy Ayah",
+            "Operations Ayah",
         ]
 
     def test_products_list_includes_general_fallback(self):
         products = list_products()
         assert any(product.product_id == "general" for product in products)
-        assert any(product.display_name == "General Goblin" for product in products)
+        assert any(product.display_name == "General Ayah" for product in products)
 
     def test_product_lookup_returns_internal_department(self):
         assert get_product_info("finance").department_id is DepartmentId.REASONING
