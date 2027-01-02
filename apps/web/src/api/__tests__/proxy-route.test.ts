@@ -35,6 +35,34 @@ describe('/api/[...path] route', () => {
     await expect(response.json()).resolves.toEqual({ access_token: 'jwt-token' });
   });
 
+  it('preserves no-store on passkey mitigation responses', async () => {
+    const detail = 'Passkey authentication is temporarily unavailable. Use another sign-in method.';
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await POST(
+      new Request('http://localhost/api/auth/passkey/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'test@example.com' }),
+      }),
+      { params: Promise.resolve({ path: ['auth', 'passkey', 'challenge'] }) }
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/auth/passkey/challenge'),
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual({ detail });
+  });
+
   it('forwards costs prefix requests to the routing costs backend namespace', async () => {
     const fetchMock = vi
       .fn()

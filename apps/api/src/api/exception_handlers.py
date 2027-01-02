@@ -109,9 +109,16 @@ def register_exception_handlers(app: FastAPI) -> None:
         content = ErrorEnvelope(error=payload).model_dump(exclude_none=True)
         if isinstance(exc.detail, str) or exc.detail is not None:
             content["detail"] = exc.detail
+        headers = {"X-Request-ID": request_id}
+        # Preserve restrictive cache policy without forwarding arbitrary exception headers.
+        for name, value in (exc.headers or {}).items():
+            if name.lower() == "cache-control" and any(
+                directive.strip().lower() == "no-store" for directive in value.split(",")
+            ):
+                headers["Cache-Control"] = "no-store"
         return JSONResponse(
             status_code=exc.status_code,
-            headers={"X-Request-ID": request_id},
+            headers=headers,
             content=content,
         )
 
